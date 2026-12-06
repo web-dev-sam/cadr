@@ -9,6 +9,9 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
+  --color-axis-x: var(--axis-x);
+  --color-axis-y: var(--axis-y);
+  --color-axis-z: var(--axis-z);
 }
 
 :root {
@@ -18,6 +21,9 @@
   --muted-foreground: oklch(0.5 0.012 285);
   --destructive: oklch(0.53 0.21 25);
   --border: oklch(0.2 0.006 285 / 8%);
+  --axis-x: #e5484d;
+  --axis-y: #30a46c;
+  --axis-z: #0090ff;
 }
 
 @media (prefers-color-scheme: dark) {

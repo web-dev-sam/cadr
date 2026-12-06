@@ -86,7 +86,7 @@ type Layer =
       id: Id; kind: 'shape'; name: string; hidden: boolean
       primitive: 'box' | 'cylinder' | 'sphere'
       size: Vec3                 // mm; a cylinder's x is its diameter, z its height
-      position: Vec3             // mm, the bounding box corner nearest the origin
+      anchor: Vec3               // mm, the middle of the bottom of the box around the shape as turned: x0 y0 z0 stands it in the plate centre
       rotation: Vec3             // degrees around X, Y, Z
       edgeRadius: number         // mm, rounds every edge of the shape
       role: 'solid' | 'hole'
@@ -94,7 +94,7 @@ type Layer =
   | { id: Id; kind: 'group'; name: string; hidden: boolean; children: Id[] }
 ```
 
-The kernel builds each shape (primitive, edge radius, rotation) with its box corner at the origin and
+The kernel builds each shape (primitive, edge radius) centred on the origin and
 the viewport places it; from M4 it also fuses each group's solids and cuts its holes. Moving a group
 moves its children; groups carry no transform of their own.
 
@@ -170,9 +170,10 @@ Day estimates assume focused work. Each milestone: **Goal → Build → Your che
 ### M3: Add shapes, property pane (3–4 days)
 **Goal:** build something from nothing, with exact numbers.
 **Build:**
-- Shape buttons in the top bar (edit mode): Box, Cylinder, Sphere. A new shape lands on a grid point of the plate in front of the camera and is focused.
-- Property pane on the right for the focused layer: name, position, size, rotation (degrees around X, Y, Z), edge radius. Typing a number updates the shape; dragging a field's label scrubs the value, like Figma. Every change is a command.
-- The move tool keeps working, and the pane shows the position while moving.
+- Shape buttons in the top bar (edit mode): Box, Cylinder, Sphere. A new 20 mm shape lands on the grid point of the plate in the middle of the view and is selected.
+- Property pane on the right for the selection: position (the middle of the bottom, for groups and several layers too, so X 0 Y 0 Z 0 stands a shape in the centre of the plate), and for one shape its size (box W/D/H, cylinder D/H, sphere D), rotation (degrees around X, Y, Z, about the shape's centre) and edge radius, capped below half the thinnest side. Fields work like Figma's: drag sideways anywhere on a field to change it (one undo step), click to type; typing takes arithmetic (`85/2+5`), and starting with `+`, `*` or `/` works on the current value; `%` is a share of the field's own size: in a position field the selection's size along that axis as seen, so `70-50%` lowers by half its height; in a size field that size, so `200%` doubles. Arrow keys step by 1 (Shift 10, Alt 0.1). Hovering a field for an axis draws that axis through the selection (the shape's own axis for its size). View mode shows the pane read-only. Renaming stays in the layers panel.
+- A size change or a turn keeps the middle of the bottom in place: width and depth grow about the middle, height grows upward, and a turned shape stays standing where it stood. The position always describes the box around the shape as you see it, turned or not (D14). A selected shape shows dashed loops round its middle across each of its three axes, so its centre is visible.
+- The move tool keeps working, and the pane shows the position while moving. A move lines the moving layers' sides and centre up with other shapes' sides and centres when within 8 px, ahead of the grid; a line in the axis colour joins the two while they are lined up.
 
 **Your check:**
 1. Add an 85×56×20 mm box with a 3 mm edge radius.
@@ -259,6 +260,7 @@ Only reopened with new evidence (see rule 4).
 | D11 | View and edit modes; edit tools (move, add shapes, holes) are buttons on top | M1.1: looking and changing must not be confused | 2026-12-06 |
 | D12 | No face or edge selection, no push/pull, no sketching: models are boxes, cylinders and spheres in a Figma-like layer tree; a shape is solid or a hole, holes cut their group; size, rotation and edge radius live in a property pane | Picking faces, edges and corners is too much for the target user; every operation stays one click or one field | 2026-12-06 |
 | D13 | Document model, undo and browser save come first (M2) | Edits made before the document exists are lost on reload | 2026-12-06 |
+| D14 | A shape's position is the middle of the bottom of the box around it as turned (Tinkercad-style); sizes and turns keep that point | X 0 Y 0 always centres a shape and nothing goes below the plate; a position set before turning put a disc's middle 0.5 mm off where it was typed | 2026-12-06 |
 
 ---
 

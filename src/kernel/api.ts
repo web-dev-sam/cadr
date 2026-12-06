@@ -1,4 +1,4 @@
-import type { Id, ShapeLayer } from '../document/types'
+import type { ShapeLayer } from '../document/types'
 
 export type MeshBuffers = {
   vertices: Float32Array
@@ -6,9 +6,12 @@ export type MeshBuffers = {
   triangles: Uint32Array
 }
 
-export type ShapeGeometry = Pick<ShapeLayer, 'id' | 'primitive' | 'size'>
+export type ShapeGeometry = Pick<
+  ShapeLayer,
+  'primitive' | 'size' | 'edgeRadius'
+>
 
 export type KernelApi = {
   load: () => Promise<void>
-  buildShapes: (shapes: ShapeGeometry[]) => Record<Id, MeshBuffers>
+  buildShapes: (shapes: ShapeGeometry[]) => MeshBuffers[]
 }

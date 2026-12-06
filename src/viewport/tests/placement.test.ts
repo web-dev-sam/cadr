@@ -23,12 +23,17 @@ const projectToScreen = (camera: PerspectiveCamera, world: Vector3) => {
   )
 }
 
-const aimAt = (camera: PerspectiveCamera, world: Vector3) => ({
+const aimAt = (
+  camera: PerspectiveCamera,
+  world: Vector3,
+  others: Box3[] = [],
+) => ({
   camera,
   viewSize,
   cursor: projectToScreen(camera, world),
   bounds,
   grid: 10,
+  others,
 })
 
 const camera = placeCamera(new Vector3(60, -80, 50))
@@ -51,6 +56,22 @@ describe('planMove', () => {
     const plan = planMove(aimAt(camera, new Vector3(0, 0, 23)))
     expect(plan?.axes).toEqual([2])
     expect(plan?.offset.toArray()).toEqual([0, 0, 10])
+  })
+})
+
+describe('snapping', () => {
+  const other = new Box3(new Vector3(30, 20, 0), new Vector3(50, 40, 20))
+
+  it('lines the centre up with the side of another shape near the cursor, ahead of the grid', () => {
+    const plan = planMove(aimAt(camera, new Vector3(35.5, 0, 5), [other]))
+    expect(plan?.offset.toArray()).toEqual([30, 0, 0])
+    expect(plan?.snaps).toEqual([{ axis: 0, value: 30, other }])
+  })
+
+  it('falls back to the grid when no side or centre is within a few pixels', () => {
+    const plan = planMove(aimAt(camera, new Vector3(37, 0, 5), [other]))
+    expect(plan?.offset.toArray()).toEqual([35, 0, 0])
+    expect(plan?.snaps).toEqual([])
   })
 })
 

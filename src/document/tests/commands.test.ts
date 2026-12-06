@@ -4,6 +4,8 @@ import { applyCommand } from '../commands'
 import type { Command } from '../commands'
 import { readDocument } from '../storage'
 import { createTestDocument } from '../testDocument'
+import { isShape, measureHalfExtents } from '../tree'
+import type { Vec3 } from '../types'
 
 const runAll = (...commands: Command[]) =>
   commands.reduce(applyCommand, createTestDocument())
@@ -67,8 +69,8 @@ it('moves every shape inside a moved group', () => {
     type: 'move',
     payload: { ids: ['base', 'peg'], offset: [10, 0, 0.1] },
   })
-  expect(doc.nodes.peg).toMatchObject({ position: [-66, -36, 12.1] })
-  expect(doc.nodes['small-box']).toMatchObject({ position: [-85, -47.5, 0.1] })
+  expect(doc.nodes.peg).toMatchObject({ anchor: [-65, -35, 12.1] })
+  expect(doc.nodes['small-box']).toMatchObject({ anchor: [-65, -35, 0.1] })
 })
 
 it('deletes a group with everything inside it', () => {
@@ -93,4 +95,93 @@ it('reads back a saved document and rejects a broken tree', () => {
     children: ['base'],
   }
   expect(readDocument(JSON.stringify(looped))).toBeUndefined()
+})
+
+describe('shape properties', () => {
+  it('keeps a cylinder round, its anchor in place and its edge radius below half its height', () => {
+    const doc = runAll(
+      { type: 'setEdgeRadius', payload: { id: 'peg', radius: 0.8 } },
+      { type: 'setSize', payload: { id: 'peg', axis: 1, value: 6 } },
+      { type: 'setSize', payload: { id: 'peg', axis: 2, value: 1 } },
+    )
+    expect(doc.nodes.peg).toMatchObject({
+      size: [6, 6, 1],
+      anchor: [-75, -35, 12],
+      edgeRadius: 0.49,
+    })
+  })
+
+  it('puts the bottom centre of a group where it is typed, moving it whole', () => {
+    const doc = runAll(
+      groupSmallParts,
+      { type: 'setPosition', payload: { ids: ['base'], axis: 0, value: 0 } },
+      { type: 'setPosition', payload: { ids: ['base'], axis: 2, value: 5 } },
+    )
+    expect(doc.nodes['small-box']).toMatchObject({ anchor: [0, -35, 5] })
+    expect(doc.nodes.peg).toMatchObject({ anchor: [0, -35, 17] })
+  })
+
+  it('measures the exact box around a turned shape, rounded edges included', () => {
+    const turnBox = (rotation: Vec3, edgeRadius: number) =>
+      measureHalfExtents({
+        primitive: 'box',
+        size: [30, 30, 70],
+        rotation,
+        edgeRadius,
+      })
+    const readAll = (half: Vec3) => half.map(value => value.toFixed(6))
+    expect(readAll(turnBox([0, 90, 0], 0))).toEqual([
+      '35.000000',
+      '15.000000',
+      '15.000000',
+    ])
+    expect(turnBox([0, 0, 45], 5)[0]).toBeCloseTo(10 * Math.SQRT2 + 5)
+    const standing = measureHalfExtents({
+      primitive: 'cylinder',
+      size: [15, 15, 1],
+      rotation: [0, 90, 0],
+      edgeRadius: 0.4,
+    })
+    expect(readAll(standing)).toEqual(['0.500000', '7.500000', '7.500000'])
+  })
+
+  it('reads a turned shape saved by its bottom centre before turning, keeping its middle', () => {
+    const disc = {
+      id: 'disc',
+      kind: 'shape',
+      name: 'Hole',
+      hidden: false,
+      primitive: 'cylinder',
+    }
+    const old = {
+      ...disc,
+      size: [15, 15, 1],
+      base: [0, 0, 70],
+      rotation: [0, 90, 0],
+      edgeRadius: 0,
+    }
+    const doc = readDocument(
+      JSON.stringify({ nodes: { disc: old }, root: ['disc'] }),
+    )
+    expect(doc?.nodes.disc).toMatchObject({ anchor: [0, 0, 63] })
+  })
+
+  it('reads a document saved with corners and without rotation or edge radius', () => {
+    const saved = createTestDocument()
+    const nodes = Object.values(saved.nodes)
+      .filter(isShape)
+      .map(({ id, kind, name, hidden, primitive, size, anchor }) => {
+        const position = [
+          anchor[0] - size[0] / 2,
+          anchor[1] - size[1] / 2,
+          anchor[2],
+        ]
+        return [id, { id, kind, name, hidden, primitive, size, position }]
+      })
+    const text = JSON.stringify({
+      nodes: Object.fromEntries(nodes),
+      root: saved.root,
+    })
+    expect(readDocument(text)).toEqual(saved)
+  })
 })

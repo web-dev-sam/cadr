@@ -3,6 +3,7 @@ import {
   Box3,
   Matrix4,
   PerspectiveCamera,
+  Plane,
   Quaternion,
   Raycaster,
   Scene,
@@ -18,11 +19,12 @@ import type { Object3D } from 'three'
 
 import type { Doc, Id, Vec3 } from '../document/types'
 import type { MeshBuffers } from '../kernel/api'
-import { createModels, measureShown } from './models'
-import { createMoveTool } from './moveTool'
-import { startNavigation } from './navigation'
+import { startNavigation } from './camera/navigation'
+import { createViewCube } from './camera/viewCube'
+import { createModels, listOtherBounds, measureShown } from './models'
+import { createAxisGuide, createMoveTool } from './moveTool'
+import type { AxisGuide } from './moveTool'
 import { createStage, gridStep } from './stage'
-import { createViewCube } from './viewCube'
 
 CameraControls.install({
   THREE: {
@@ -48,23 +50,34 @@ export type Viewport = {
   /** Slides the camera to the layer, keeping its angle and zoom. */
   focusLayer: (id: Id) => void
   frameSelection: () => void
+  /** Slides the camera along with the selection after it moved, keeping its angle and zoom. */
+  followSelection: () => void
+  /** The grid point on the plate in the middle of the view, where a new shape lands. */
+  findDropPoint: () => Vec3
   orbitBy: (azimuth: number, polar: number) => void
   zoomBy: (factor: number) => void
   /** Starts moving the selection; false when nothing selected is drawn. */
   startMove: () => boolean
   cancelMove: () => void
+  /** Draws the axis a hovered property field changes; it follows the selection until cleared. */
+  showAxis: (guide: AxisGuide | undefined) => void
   dispose: () => void
 }
 
-type ViewportEvents = {
+export type ViewportEvents = {
   onPick: (id: Id | undefined) => void
   onMove: (ids: Id[], offset: Vec3) => void
+  /** How far the moving copy is from the layers, undefined while it has no place. */
+  onMovePreview: (offset: Vec3 | undefined) => void
 }
+
+const plate = new Plane(new Vector3(0, 0, 1), 0)
+const snapToGrid = (value: number) => Math.round(value / gridStep) * gridStep
 
 /** A three.js view of the XY build plate, Z up, rendered only when something changed. */
 export const createViewport = (
   canvas: HTMLCanvasElement,
-  { onPick, onMove }: ViewportEvents,
+  { onPick, onMove, onMovePreview }: ViewportEvents,
 ): Viewport => {
   const renderer = new WebGLRenderer({
     canvas,
@@ -79,7 +92,7 @@ export const createViewport = (
   const scene = new Scene()
   const stage = createStage()
   const models = createModels()
-  scene.add(stage.root, models.root)
+  scene.add(stage.root, models.root, models.marks)
   const camera = new PerspectiveCamera(45, 1, 0.01, 100000)
   camera.up.set(0, 0, 1)
   const controls = new CameraControls(camera, canvas)
@@ -87,6 +100,8 @@ export const createViewport = (
   void controls.setLookAt(160, -220, 150, 0, 0, 0)
   const viewCube = createViewCube()
   const moveTool = createMoveTool({ parent: scene, camera, grid: gridStep })
+  const axisGuide = createAxisGuide(scene)
+  let guide: AxisGuide | undefined
   let selection: readonly Id[] = []
   let moving: Id[] = []
   let hasFramed = false
@@ -106,10 +121,13 @@ export const createViewport = (
     tool: {
       isActive: moveTool.isMoving,
       hover: (x, y, isShiftHeld) => {
-        moveTool.follow(
+        const offset = moveTool.follow(
           new Vector2(x, y),
           new Vector2(width, height),
           !isShiftHeld,
+        )
+        onMovePreview(
+          offset === undefined ? undefined : [offset.x, offset.y, offset.z],
         )
         isStale = true
       },
@@ -161,6 +179,7 @@ export const createViewport = (
       hasFramed = true
       navigation.focus([models.root])
     }
+    axisGuide.show(findSelected(), guide)
     isStale = true
   }
 
@@ -176,7 +195,7 @@ export const createViewport = (
     showSelection: (ids, isShown) => {
       selection = ids
       models.showSelection(ids, isShown)
-      isStale = true
+      showChange()
     },
     resize: (newWidth, newHeight) => {
       width = Math.max(newWidth, 1)
@@ -193,10 +212,21 @@ export const createViewport = (
       if (object !== undefined) navigation.follow([object])
     },
     frameSelection: () => navigation.focus(findSelected()),
+    followSelection: () => navigation.follow(findSelected()),
+    findDropPoint: () => {
+      const raycaster = new Raycaster()
+      raycaster.setFromCamera(new Vector2(0, 0), camera)
+      const point =
+        raycaster.ray.intersectPlane(plate, new Vector3()) ??
+        controls.getTarget(new Vector3())
+      return [snapToGrid(point.x), snapToGrid(point.y), 0]
+    },
     orbitBy: navigation.orbitBy,
     zoomBy: navigation.zoomBy,
     startMove: () => {
-      if (!moveTool.start(findSelected())) return false
+      const targets = findSelected()
+      const others = listOtherBounds(models.root, targets)
+      if (!moveTool.start(targets, others)) return false
       moving = [...selection]
       navigation.allowRightDrag(true)
       navigation.refreshTool()
@@ -208,12 +238,18 @@ export const createViewport = (
       navigation.allowRightDrag(false)
       isStale = true
     },
+    showAxis: shown => {
+      guide = shown
+      axisGuide.show(findSelected(), guide)
+      isStale = true
+    },
     dispose: () => {
       renderer.setAnimationLoop(null)
       navigation.stop()
       controls.dispose()
       viewCube.dispose()
       moveTool.dispose()
+      axisGuide.dispose()
       models.dispose()
       renderer.dispose()
     },

@@ -5,6 +5,7 @@ import {
   Box,
   ChevronDown,
   ChevronRight,
+  Circle,
   Cylinder,
   Eye,
   EyeOff,
@@ -19,6 +20,7 @@ const dropClasses: Record<DropPlace, string> = {
   after: 'shadow-[inset_0_-2px_0_0_var(--foreground)]',
   inside: 'ring-1 ring-inset ring-foreground',
 }
+const shapeIcons = { box: Box, cylinder: Cylinder, sphere: Circle }
 
 const props = defineProps<{
   layer: Layer
@@ -43,10 +45,9 @@ const emit = defineEmits<{
 
 const nameInputRef = useTemplateRef<HTMLInputElement>('nameInput')
 
-const icon = computed(() => {
-  if (props.layer.kind === 'group') return Group
-  return props.layer.primitive === 'box' ? Box : Cylinder
-})
+const icon = computed(() =>
+  props.layer.kind === 'group' ? Group : shapeIcons[props.layer.primitive],
+)
 const rowClass = computed(() => [
   props.isSelected ? 'bg-foreground/10' : 'hover:bg-foreground/5',
   props.dropPlace === undefined ? '' : dropClasses[props.dropPlace],

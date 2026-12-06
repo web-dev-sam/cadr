@@ -1,15 +1,19 @@
 export type Id = string
 export type Vec3 = [number, number, number]
+export type Axis = 0 | 1 | 2
+export type Primitive = 'box' | 'cylinder' | 'sphere'
 
 export type ShapeLayer = {
   id: Id
   kind: 'shape'
   name: string
   hidden: boolean
-  primitive: 'box' | 'cylinder'
-  /** Millimetres. A cylinder's x is its diameter, z its height; position is its box corner nearest the origin. */
+  primitive: Primitive
+  /** mm and degrees. Cylinder x = y = diameter, sphere all three; rotation: X, Y, Z in turn about the centre; anchor: the middle of the bottom of the box around the shape as turned. */
   size: Vec3
-  position: Vec3
+  anchor: Vec3
+  rotation: Vec3
+  edgeRadius: number
 }
 
 type GroupLayer = {

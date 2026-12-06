@@ -1,42 +1,31 @@
-import type { Doc, ShapeLayer } from './types'
+import type { Doc, Primitive, ShapeLayer, Vec3 } from './types'
 
-const shapes: ShapeLayer[] = [
-  {
-    id: 'large-box',
+const createShape = (
+  id: string,
+  name: string,
+  primitive: Primitive,
+  size: Vec3,
+  anchor: Vec3,
+): ShapeLayer => {
+  const rotation: Vec3 = [0, 0, 0]
+  return {
+    id,
     kind: 'shape',
-    name: 'Large box',
+    name,
     hidden: false,
-    primitive: 'box',
-    size: [80, 60, 30],
-    position: [-40, -30, 0],
-  },
-  {
-    id: 'tall-box',
-    kind: 'shape',
-    name: 'Tall box',
-    hidden: false,
-    primitive: 'box',
-    size: [30, 30, 70],
-    position: [75, 5, 0],
-  },
-  {
-    id: 'small-box',
-    kind: 'shape',
-    name: 'Small box',
-    hidden: false,
-    primitive: 'box',
-    size: [40, 25, 12],
-    position: [-95, -47.5, 0],
-  },
-  {
-    id: 'peg',
-    kind: 'shape',
-    name: 'Peg',
-    hidden: false,
-    primitive: 'cylinder',
-    size: [2, 2, 2],
-    position: [-76, -36, 12],
-  },
+    primitive,
+    size,
+    anchor,
+    rotation,
+    edgeRadius: 0,
+  }
+}
+
+const shapes = [
+  createShape('large-box', 'Large box', 'box', [80, 60, 30], [0, 0, 0]),
+  createShape('tall-box', 'Tall box', 'box', [30, 30, 70], [90, 20, 0]),
+  createShape('small-box', 'Small box', 'box', [40, 25, 12], [-75, -35, 0]),
+  createShape('peg', 'Peg', 'cylinder', [2, 2, 2], [-75, -35, 12]),
 ]
 
 /** Three boxes of different sizes and a 2 mm peg on the smallest: the first document. */

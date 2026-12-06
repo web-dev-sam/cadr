@@ -7,7 +7,6 @@
   },
   "rules": {
     "cadr/no-provide-inject": "error",
-    "cadr/no-hand-rolled-request-counter": "error",
     "cadr/name-words": "error",
     "cadr/function-verb": "error",
     "cadr/template-ref-name": "error",

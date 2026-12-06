@@ -2,6 +2,7 @@ import { computed, shallowRef, watch } from 'vue'
 
 import { useLocalStorage } from '@vueuse/core'
 
+import { applyCommand } from '../../document/commands'
 import type { Command } from '../../document/commands'
 import {
   redoCommand,
@@ -23,6 +24,7 @@ export const useDocument = () => {
     },
   })
   const history = shallowRef(startHistory(saved.value))
+  const preview = shallowRef<Doc>()
 
   watch(
     () => history.value.present,
@@ -31,15 +33,25 @@ export const useDocument = () => {
     },
   )
 
+  // A preview shows a command while a value is dragged; only the one run on release is kept.
   return {
-    doc: computed(() => history.value.present),
+    doc: computed(() => preview.value ?? history.value.present),
     run: (command: Command) => {
+      preview.value = undefined
       history.value = runCommand(history.value, command)
     },
+    previewCommand: (command: Command | undefined) => {
+      preview.value =
+        command === undefined
+          ? undefined
+          : applyCommand(history.value.present, command)
+    },
     undo: () => {
+      preview.value = undefined
       history.value = undoCommand(history.value)
     },
     redo: () => {
+      preview.value = undefined
       history.value = redoCommand(history.value)
     },
   }

@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
+import { nextTick, shallowRef, useTemplateRef } from 'vue'
 
-import type { Id } from '../document/types'
+import type { Command } from '../document/commands'
+import type { Id, Primitive, Vec3 } from '../document/types'
 import LayersPanel from './LayersPanel.vue'
-import ModeSwitch from './ModeSwitch.vue'
 import StatusLine from './StatusLine.vue'
+import Toolbar from './Toolbar.vue'
 import { useDocument } from './composables/useDocument'
 import { useEditMode } from './composables/useEditMode'
 import { useKernelMeshes } from './composables/useKernelMeshes'
 import { useLayers } from './composables/useLayers'
 import { useViewport } from './composables/useViewport'
+import PropertyPane from './properties/PropertyPane.vue'
 
-const { doc, run, undo, redo } = useDocument()
+const { doc, run, previewCommand, undo, redo } = useDocument()
 // Edit mode only calls the viewport on a key or click, once the viewport exists.
 const edit = useEditMode({
   startMove: () => viewport.startMove(),
@@ -19,14 +21,10 @@ const edit = useEditMode({
   focusAll: showAll,
 })
 const { mode } = edit
-// A change to the document ends a move in progress first, so the moving copy never goes stale.
 const layers = useLayers({
   doc,
   canEdit: () => mode.value !== 'view',
-  run: command => {
-    edit.stopMoving()
-    run(command)
-  },
+  run: change,
   undo: () => {
     edit.stopMoving()
     undo()
@@ -48,9 +46,21 @@ const viewport = useViewport({
   onPick: id => layers.selectLayer(id),
   onMove: (ids, offset) => {
     edit.recordPlace()
+    moveOffset.value = undefined
     run({ type: 'move', payload: { ids, offset } })
   },
+  onMovePreview: offset => {
+    moveOffset.value = offset
+  },
 })
+
+const moveOffset = shallowRef<Vec3>()
+
+// A change to the document ends a move in progress first, so the moving copy never goes stale.
+function change(command: Command) {
+  edit.stopMoving()
+  run(command)
+}
 
 function showAll() {
   viewport.focusAll()
@@ -60,6 +70,32 @@ function showAll() {
 function chooseLayer(id: Id, isAdding: boolean) {
   layers.selectLayer(id, isAdding)
   if (!isAdding) viewport.focusLayer(id)
+}
+
+function addShape(primitive: Primitive) {
+  const anchor = viewport.findDropPoint()
+  if (anchor === undefined) return
+  const id = crypto.randomUUID()
+  change({ type: 'add', payload: { id, primitive, anchor } })
+  layers.selectLayer(id)
+}
+
+function changeProperty(command: Command) {
+  change(command)
+  void followPosition(command)
+}
+
+function previewProperty(command: Command | undefined) {
+  previewCommand(command)
+  void followPosition(command)
+}
+
+// A typed or dragged position moves the shape at once, so the camera goes along, as it does after
+// a move; it waits a tick for the viewport to show the new document. Undefined is a cancelled drag.
+async function followPosition(command: Command | undefined) {
+  if (command !== undefined && command.type !== 'setPosition') return
+  await nextTick()
+  viewport.followSelection()
 }
 </script>
 
@@ -80,12 +116,13 @@ function chooseLayer(id: Id, isAdding: boolean) {
         ref="canvas"
         class="absolute inset-0 block size-full touch-none select-none"
       />
-      <ModeSwitch
+      <Toolbar
         class="absolute top-3 left-3"
         :mode="mode"
         :can-move="selection.length > 0"
         @choose="edit.chooseMode"
         @move="edit.startMoving"
+        @add="addShape"
       />
       <div
         class="pointer-events-none absolute bottom-3 left-3 flex flex-col items-start gap-2"
@@ -100,5 +137,15 @@ function chooseLayer(id: Id, isAdding: boolean) {
         </p>
       </div>
     </div>
+    <PropertyPane
+      class="w-72 shrink-0"
+      :doc="doc"
+      :selection="selection"
+      :move-offset="mode === 'move' ? moveOffset : undefined"
+      :can-edit="mode !== 'view'"
+      @change="changeProperty"
+      @preview="previewProperty"
+      @show-axis="viewport.showAxis"
+    />
   </main>
 </template>

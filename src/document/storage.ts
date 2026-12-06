@@ -1,4 +1,5 @@
-import type { Doc, Id, Layer, Vec3 } from './types'
+import { measureHalfExtents } from './tree'
+import type { Doc, Id, Layer, ShapeLayer, Vec3 } from './types'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -11,17 +12,52 @@ const isVec3 = (value: unknown): value is Vec3 =>
 const isIdList = (value: unknown): value is Id[] =>
   Array.isArray(value) && value.every(id => typeof id === 'string')
 
+type Turned = Pick<ShapeLayer, 'primitive' | 'size' | 'rotation' | 'edgeRadius'>
+
+// Older documents placed a shape before turning it, first by a corner, later by its bottom centre,
+// and turned it about its middle; that middle stays where it was.
+const readAnchor = (
+  { anchor, base, position }: Record<string, unknown>,
+  shape: Turned,
+): Vec3 | undefined => {
+  if (isVec3(anchor)) return anchor
+  const [width, depth, height] = shape.size
+  const bottom: Vec3 | undefined = isVec3(base)
+    ? base
+    : isVec3(position)
+      ? [position[0] + width / 2, position[1] + depth / 2, position[2]]
+      : undefined
+  if (bottom === undefined) return undefined
+  const lowest = bottom[2] + height / 2 - measureHalfExtents(shape)[2]
+  return [bottom[0], bottom[1], Math.round(lowest * 1000) / 1000]
+}
+
 const readLayer = (value: unknown): Layer | undefined => {
   if (!isRecord(value)) return undefined
   const { id, kind, name, hidden } = value
   if (typeof id !== 'string' || typeof name !== 'string') return undefined
   if (typeof hidden !== 'boolean') return undefined
-  const { children, primitive, size, position } = value
+  const { children, primitive, size } = value
   if (kind === 'group')
     return isIdList(children) ? { id, kind, name, hidden, children } : undefined
-  if (kind !== 'shape' || !isVec3(size) || !isVec3(position)) return undefined
-  if (primitive !== 'box' && primitive !== 'cylinder') return undefined
-  return { id, kind, name, hidden, primitive, size, position }
+  if (kind !== 'shape' || !isVec3(size)) return undefined
+  if (primitive !== 'box' && primitive !== 'cylinder' && primitive !== 'sphere')
+    return undefined
+  const { rotation = [0, 0, 0], edgeRadius = 0 } = value
+  if (!isVec3(rotation) || typeof edgeRadius !== 'number') return undefined
+  const anchor = readAnchor(value, { primitive, size, rotation, edgeRadius })
+  if (anchor === undefined) return undefined
+  return {
+    id,
+    kind,
+    name,
+    hidden,
+    primitive,
+    size,
+    anchor,
+    rotation,
+    edgeRadius,
+  }
 }
 
 /** Every layer is reached from the top level exactly once: no cycles, strays or shared children. */

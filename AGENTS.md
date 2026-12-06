@@ -34,8 +34,6 @@ src/
 - `<script setup>` order: imports; types and constants; macros; composables; refs; `computed`;
   watches; lifecycle hooks; `function` declarations [oxlint `cadr/script-setup-order`].
 - No provide/inject in any form [oxlint `cadr/no-provide-inject`].
-- Out-of-order kernel answers (previews, rebuilds) carry a number from `src/kernel/latestRequest.ts`
-  (`createRequestNumber`, `isLatest`) [oxlint `cadr/no-hand-rolled-request-counter`].
 - Typed props, emits and refs; no `any`, no `as` assertions [oxlint].
 - Readable code: at most 5 comment lines per 100 lines of code per file; names from words a person
   says (`lint/words.json`), functions starting with a verb, 3 characters or more; template refs end

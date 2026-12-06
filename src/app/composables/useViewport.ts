@@ -3,20 +3,19 @@ import type { MaybeRefOrGetter } from 'vue'
 
 import { useElementSize } from '@vueuse/core'
 
-import type { Doc, Id, Vec3 } from '../../document/types'
+import type { Doc, Id } from '../../document/types'
 import type { MeshBuffers } from '../../kernel/api'
 import { createViewport } from '../../viewport/createViewport'
-import type { Viewport } from '../../viewport/createViewport'
+import type { Viewport, ViewportEvents } from '../../viewport/createViewport'
+import type { AxisGuide } from '../../viewport/moveTool'
 import { useNavigationKeys } from './useNavigationKeys'
 
-type ViewportOptions = {
+type ViewportOptions = ViewportEvents & {
   canvas: MaybeRefOrGetter<HTMLCanvasElement | null>
   doc: MaybeRefOrGetter<Doc>
   meshes: MaybeRefOrGetter<Record<Id, MeshBuffers>>
   selection: MaybeRefOrGetter<readonly Id[]>
   isSelectionShown: MaybeRefOrGetter<boolean>
-  onPick: (id: Id | undefined) => void
-  onMove: (ids: Id[], offset: Vec3) => void
 }
 
 /** Runs a viewport on the canvas while it is mounted: size, document, selection and keyboard navigation. */
@@ -26,8 +25,7 @@ export const useViewport = ({
   meshes,
   selection,
   isSelectionShown,
-  onPick,
-  onMove,
+  ...events
 }: ViewportOptions) => {
   let viewport: Viewport | undefined
   const { width, height } = useElementSize(canvas)
@@ -36,7 +34,7 @@ export const useViewport = ({
     () => toValue(canvas),
     target => {
       if (target === null) return
-      const created = createViewport(target, { onPick, onMove })
+      const created = createViewport(target, events)
       created.resize(width.value, height.value)
       created.showDocument(toValue(doc))
       created.showMeshes(toValue(meshes))
@@ -80,7 +78,10 @@ export const useViewport = ({
   return {
     focusAll,
     focusLayer: (id: Id) => viewport?.focusLayer(id),
+    followSelection: () => viewport?.followSelection(),
+    findDropPoint: () => viewport?.findDropPoint(),
     startMove: () => viewport?.startMove() ?? false,
     cancelMove: () => viewport?.cancelMove(),
+    showAxis: (guide: AxisGuide | undefined) => viewport?.showAxis(guide),
   }
 }

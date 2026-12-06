@@ -1,14 +1,26 @@
 <script setup lang="ts">
+import { Box, Circle, Cylinder } from '@lucide/vue'
+
+import type { Primitive } from '../document/types'
 import type { Mode } from './composables/useEditMode'
 
 const choices = [
   { mode: 'view', label: 'View' },
   { mode: 'edit', label: 'Edit', key: 'E' },
 ] as const
+const shapes = [
+  { primitive: 'box', label: 'Box', icon: Box },
+  { primitive: 'cylinder', label: 'Cylinder', icon: Cylinder },
+  { primitive: 'sphere', label: 'Sphere', icon: Circle },
+] as const
 
 defineProps<{ mode: Mode; canMove: boolean }>()
 
-const emit = defineEmits<{ choose: [mode: 'view' | 'edit']; move: [] }>()
+const emit = defineEmits<{
+  choose: [mode: 'view' | 'edit']
+  move: []
+  add: [primitive: Primitive]
+}>()
 </script>
 
 <template>
@@ -51,5 +63,22 @@ const emit = defineEmits<{ choose: [mode: 'view' | 'edit']; move: [] }>()
     >
       Move <kbd class="ml-1 text-muted-foreground">M</kbd>
     </button>
+    <div
+      v-if="mode !== 'view'"
+      role="group"
+      aria-label="Add a shape"
+      class="flex gap-1 border-l border-border pl-1"
+    >
+      <button
+        v-for="shape in shapes"
+        :key="shape.primitive"
+        type="button"
+        class="flex items-center gap-1.5 rounded px-2.5 py-1 text-foreground hover:bg-foreground/5"
+        @click="emit('add', shape.primitive)"
+      >
+        <component :is="shape.icon" class="size-3.5 text-muted-foreground" />
+        {{ shape.label }}
+      </button>
+    </div>
   </div>
 </template>

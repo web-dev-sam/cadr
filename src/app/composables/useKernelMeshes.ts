@@ -4,52 +4,89 @@ import type { MaybeRefOrGetter } from 'vue'
 import { isShape } from '../../document/tree'
 import type { Doc, Id } from '../../document/types'
 import type { MeshBuffers, ShapeGeometry } from '../../kernel/api'
-import {
-  createRequestNumber,
-  isLatest,
-  noRequest,
-} from '../../kernel/latestRequest'
 import { startKernel } from '../../kernel/startKernel'
 
 export type KernelStatus =
   | { phase: 'loading' | 'ready' }
   | { phase: 'failed'; message: string }
 
-/** Builds a mesh for every shape in the worker; moving, renaming or hiding a shape builds nothing. */
+/**
+ * Meshes for the document's shapes, kept by what they were built from: only a shape whose primitive,
+ * size or edge radius changed is built again, one batch at a time, so a dragged size skips the values
+ * it passed while the worker was busy.
+ */
 export const useKernelMeshes = (doc: MaybeRefOrGetter<Doc>) => {
   const meshes = shallowRef<Record<Id, MeshBuffers>>({})
   const status = shallowRef<KernelStatus>({ phase: 'loading' })
   const isLoaded = shallowRef(false)
   const { kernel, stop } = startKernel()
   onScopeDispose(stop)
-  let latest = noRequest
+  const built = new Map<string, MeshBuffers>()
+  let isBuilding = false
 
   const shapes = computed(() =>
     Object.values(toValue(doc).nodes)
       .filter(isShape)
-      .map(({ id, primitive, size }): ShapeGeometry => ({
-        id,
-        primitive,
-        size,
-      })),
+      .map(({ id, primitive, size, edgeRadius }) => {
+        const geometry: ShapeGeometry = { primitive, size, edgeRadius }
+        return { id, geometry, key: JSON.stringify(geometry) }
+      }),
   )
-  const geometryKey = computed(() => JSON.stringify(shapes.value))
+
+  // A shape shows its last mesh until the one for its new size arrives, so it never blinks out.
+  const showBuilt = () => {
+    const next: Record<Id, MeshBuffers> = {}
+    for (const { id, key } of shapes.value) {
+      const mesh = built.get(key) ?? meshes.value[id]
+      if (mesh !== undefined) next[id] = mesh
+    }
+    const ids = Object.keys(next)
+    const isSame =
+      ids.length === Object.keys(meshes.value).length &&
+      ids.every(id => next[id] === meshes.value[id])
+    if (!isSame) meshes.value = next
+    const used = new Set(shapes.value.map(shape => shape.key))
+    for (const key of built.keys()) {
+      if (!used.has(key)) built.delete(key)
+    }
+  }
+
+  const buildMissing = async (): Promise<void> => {
+    if (isBuilding || !isLoaded.value) return
+    const missing = [
+      ...new Map(
+        shapes.value
+          .filter(shape => !built.has(shape.key))
+          .map(shape => [shape.key, shape.geometry]),
+      ),
+    ]
+    if (missing.length === 0) return
+    isBuilding = true
+    try {
+      const results = await kernel.buildShapes(
+        missing.map(([, geometry]) => geometry),
+      )
+      missing.forEach(([key], index) => {
+        const mesh = results[index]
+        if (mesh !== undefined) built.set(key, mesh)
+      })
+      status.value = { phase: 'ready' }
+    } finally {
+      isBuilding = false
+    }
+    showBuilt()
+    await buildMissing()
+  }
 
   const fail = (error: unknown) => {
     status.value = { phase: 'failed', message: String(error) }
   }
 
-  const buildMeshes = async (request: number) => {
-    const built = await kernel.buildShapes(shapes.value)
-    if (isLatest(latest, request)) meshes.value = built
-  }
-
   watch(
-    [geometryKey, isLoaded],
-    ([, loaded]) => {
-      if (!loaded) return
-      latest = createRequestNumber(latest)
-      buildMeshes(latest).catch(fail)
+    [shapes, isLoaded],
+    () => {
+      showBuilt()
+      buildMissing().catch(fail)
     },
     { immediate: true },
   )

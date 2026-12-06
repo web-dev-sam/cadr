@@ -1,5 +1,5 @@
 import { expose, transfer } from 'comlink'
-import { makeBaseBox, makeCylinder, setOC } from 'replicad'
+import { makeBaseBox, makeCylinder, makeSphere, setOC } from 'replicad'
 import type { Shape3D } from 'replicad'
 import initOpenCascade from 'replicad-opencascadejs'
 import wasmUrl from 'replicad-opencascadejs/wasm?url'
@@ -18,21 +18,34 @@ const convertShape = (shape: Shape3D): MeshBuffers => {
   }
 }
 
-/** The solid with the corner of its box at the origin. */
-const buildSolid = ({ primitive, size: [x, y, z] }: ShapeGeometry) =>
-  primitive === 'box'
-    ? makeBaseBox(x, y, z).translate([x / 2, y / 2, 0])
-    : makeCylinder(x / 2, z, [x / 2, y / 2, 0])
+const buildSolid = ({ primitive, size: [x, y, z] }: ShapeGeometry): Shape3D => {
+  if (primitive === 'sphere') return makeSphere(x / 2)
+  if (primitive === 'cylinder') return makeCylinder(x / 2, z, [0, 0, -z / 2])
+  return makeBaseBox(x, y, z).translate([0, 0, -z / 2])
+}
+
+// The document caps the radius, but a fillet OpenCascade still refuses leaves the edges sharp
+// rather than losing the shape.
+const roundEdges = (solid: Shape3D, radius: number): Shape3D => {
+  if (radius <= 0) return solid
+  try {
+    const rounded = solid.fillet(radius)
+    solid.delete()
+    return rounded
+  } catch {
+    return solid
+  }
+}
 
 const api: KernelApi = {
   load: () => loading,
   buildShapes: shapes => {
-    const meshes = Object.fromEntries(
-      shapes.map(shape => [shape.id, convertShape(buildSolid(shape))]),
+    const meshes = shapes.map(shape =>
+      convertShape(roundEdges(buildSolid(shape), shape.edgeRadius)),
     )
     return transfer(
       meshes,
-      Object.values(meshes).flatMap(mesh => [
+      meshes.flatMap(mesh => [
         mesh.vertices.buffer,
         mesh.normals.buffer,
         mesh.triangles.buffer,

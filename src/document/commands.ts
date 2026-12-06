@@ -1,19 +1,30 @@
+import {
+  addShape,
+  moveShapes,
+  nameNext,
+  setEdgeRadius,
+  setPosition,
+  setRotation,
+  setSize,
+} from './properties'
 import { findParent, listChildren, listInTreeOrder, listWithin } from './tree'
-import type { Doc, Id, Vec3 } from './types'
+import type { Axis, Doc, Id, Primitive, Vec3 } from './types'
 
 export type DropPlace = 'before' | 'after' | 'inside'
 
 export type Command =
+  | { type: 'add'; payload: { id: Id; primitive: Primitive; anchor: Vec3 } }
   | { type: 'move'; payload: { ids: Id[]; offset: Vec3 } }
+  | { type: 'setPosition'; payload: { ids: Id[]; axis: Axis; value: number } }
+  | { type: 'setSize'; payload: { id: Id; axis: Axis; value: number } }
+  | { type: 'setRotation'; payload: { id: Id; axis: Axis; value: number } }
+  | { type: 'setEdgeRadius'; payload: { id: Id; radius: number } }
   | { type: 'rename'; payload: { id: Id; name: string } }
   | { type: 'setHidden'; payload: { id: Id; hidden: boolean } }
   | { type: 'delete'; payload: { ids: Id[] } }
   | { type: 'group'; payload: { ids: Id[]; groupId: Id } }
   | { type: 'ungroup'; payload: { ids: Id[] } }
   | { type: 'reorder'; payload: { ids: Id[]; target: Id; place: DropPlace } }
-
-// Moves add up float error; a micron is far below what a printer resolves.
-const roundToMicron = (value: number) => Math.round(value * 1000) / 1000
 
 /** The given layers minus those inside another of them, in tree order: they go along with it. */
 const listOutermost = (doc: Doc, ids: readonly Id[]): Id[] => {
@@ -27,26 +38,6 @@ const listOutermost = (doc: Doc, ids: readonly Id[]): Id[] => {
 const removeFromParent = (doc: Doc, id: Id) => {
   const siblings = listChildren(doc, findParent(doc, id))
   siblings.splice(siblings.indexOf(id), 1)
-}
-
-const nameGroup = (doc: Doc) => {
-  const names = new Set(Object.values(doc.nodes).map(layer => layer.name))
-  let number = 1
-  while (names.has(`Group ${number}`)) number += 1
-  return `Group ${number}`
-}
-
-const moveShapes = (doc: Doc, ids: Id[], offset: Vec3) => {
-  for (const id of new Set(ids.flatMap(id => listWithin(doc, id)))) {
-    const layer = doc.nodes[id]
-    if (layer?.kind !== 'shape') continue
-    const [x, y, z] = layer.position
-    layer.position = [
-      roundToMicron(x + offset[0]),
-      roundToMicron(y + offset[1]),
-      roundToMicron(z + offset[2]),
-    ]
-  }
 }
 
 const deleteLayers = (doc: Doc, ids: Id[]) => {
@@ -64,11 +55,10 @@ const groupLayers = (doc: Doc, ids: Id[], groupId: Id) => {
   const parent = findParent(doc, first)
   const index = listChildren(doc, parent).indexOf(first)
   for (const id of members) removeFromParent(doc, id)
-  const name = nameGroup(doc)
   doc.nodes[groupId] = {
     id: groupId,
     kind: 'group',
-    name,
+    name: nameNext(doc, 'Group'),
     hidden: false,
     children: members,
   }
@@ -101,19 +91,34 @@ const reorderLayers = (doc: Doc, ids: Id[], target: Id, place: DropPlace) => {
   siblings.splice(index, 0, ...moving)
 }
 
-const changeDocument = (doc: Doc, { type, payload }: Command) => {
-  if (type === 'move') moveShapes(doc, payload.ids, payload.offset)
+const changeLayer = (doc: Doc, command: Command) => {
+  if (command.type !== 'rename' && command.type !== 'setHidden') return
+  const layer = doc.nodes[command.payload.id]
+  if (layer === undefined) return
+  if (command.type === 'setHidden') layer.hidden = command.payload.hidden
+  else if (command.payload.name.trim() !== '')
+    layer.name = command.payload.name.trim()
+}
+
+const changeDocument = (doc: Doc, command: Command) => {
+  const { type, payload } = command
+  if (type === 'add')
+    addShape(doc, payload.id, payload.primitive, payload.anchor)
+  else if (type === 'move') moveShapes(doc, payload.ids, payload.offset)
+  else if (type === 'setPosition')
+    setPosition(doc, payload.ids, payload.axis, payload.value)
+  else if (type === 'setSize')
+    setSize(doc, payload.id, payload.axis, payload.value)
+  else if (type === 'setRotation')
+    setRotation(doc, payload.id, payload.axis, payload.value)
+  else if (type === 'setEdgeRadius')
+    setEdgeRadius(doc, payload.id, payload.radius)
   else if (type === 'delete') deleteLayers(doc, payload.ids)
   else if (type === 'group') groupLayers(doc, payload.ids, payload.groupId)
   else if (type === 'ungroup') ungroupLayers(doc, payload.ids)
   else if (type === 'reorder')
     reorderLayers(doc, payload.ids, payload.target, payload.place)
-  else {
-    const layer = doc.nodes[payload.id]
-    if (layer === undefined) return
-    if (type === 'setHidden') layer.hidden = payload.hidden
-    else if (payload.name.trim() !== '') layer.name = payload.name.trim()
-  }
+  else changeLayer(doc, command)
 }
 
 /** The document after `command`; the one passed in is left as it was. */

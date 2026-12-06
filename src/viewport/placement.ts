@@ -1,8 +1,11 @@
-import { Box3, Plane, Raycaster, Vector2, Vector3 } from 'three'
+import { Box3, MathUtils, Plane, Raycaster, Vector2, Vector3 } from 'three'
 import type { PerspectiveCamera } from 'three'
 
-/** The world axes the move runs along, by index (0 is X), and how far the shape goes. */
-export type MovePlan = { axes: number[]; offset: Vector3 }
+/** A side or the centre of the moving layers lined up with `value` on `axis`, a side or centre of `other`. */
+type Snap = { axis: number; value: number; other: Box3 }
+
+/** The world axes the move runs along, by index (0 is X), how far the shape goes, and what it lined up with. */
+export type MovePlan = { axes: number[]; offset: Vector3; snaps: Snap[] }
 
 type MoveRequest = {
   camera: PerspectiveCamera
@@ -10,7 +13,10 @@ type MoveRequest = {
   cursor: Vector2
   bounds: Box3
   grid: number
+  others: readonly Box3[]
 }
+
+type Landing = { offset: number; snap: Snap | undefined }
 
 const worldAxes = [
   new Vector3(1, 0, 0),
@@ -21,6 +27,7 @@ const endOnLimit = 0.97
 const grazingLimit = 0.05
 const axisReach = 1e5
 const plateNormal = new Vector3(0, 0, 1)
+const snapPixels = 8
 
 const projectToScreen = (
   point: Vector3,
@@ -60,18 +67,57 @@ const castRay = (
   return raycaster.ray
 }
 
-/** How far the camera-facing end along `axis` goes to land on the grid at `target`, so the cursor never hides the shape. */
+const listFeatures = (box: Box3, axis: number) => {
+  const low = box.min.getComponent(axis)
+  const high = box.max.getComponent(axis)
+  return [low, (low + high) / 2, high]
+}
+
+// Snapping reaches a fixed number of pixels, so it feels the same at any zoom.
+const measurePixel = ({ camera, viewSize, bounds }: MoveRequest) =>
+  (camera.position.distanceTo(bounds.getCenter(new Vector3())) *
+    2 *
+    Math.tan(MathUtils.degToRad(camera.fov) / 2)) /
+  viewSize.y
+
+/** The side or centre nearest to lining up with another shape's, within a few pixels of where the cursor puts it. */
+const findSnap = (request: MoveRequest, axis: number, free: number) => {
+  let nearest = snapPixels * measurePixel(request)
+  let found: Landing | undefined
+  for (const other of request.others) {
+    for (const value of listFeatures(other, axis)) {
+      for (const feature of listFeatures(request.bounds, axis)) {
+        const gap = Math.abs(value - feature - free)
+        if (gap >= nearest) continue
+        nearest = gap
+        found = { offset: value - feature, snap: { axis, value, other } }
+      }
+    }
+  }
+  return found
+}
+
+/** Lined up with another shape when one is near, else the camera-facing end on the grid, so the cursor never hides the shape. */
 const measureLanding = (
-  { camera, bounds, grid }: MoveRequest,
+  request: MoveRequest,
   axis: number,
   target: number,
-) => {
+): Landing => {
+  const { camera, bounds, grid } = request
   const facesCamera =
     camera.position.getComponent(axis) >=
     bounds.getCenter(new Vector3()).getComponent(axis)
   const end = (facesCamera ? bounds.max : bounds.min).getComponent(axis)
-  return Math.round(target / grid) * grid - end
+  return (
+    findSnap(request, axis, target - end) ?? {
+      offset: Math.round(target / grid) * grid - end,
+      snap: undefined,
+    }
+  )
 }
+
+const listSnaps = (landings: Landing[]) =>
+  landings.flatMap(({ snap }) => (snap === undefined ? [] : [snap]))
 
 /** Slides along the axis drawn nearest the cursor (never one seen end-on); see `measureLanding`. */
 export const planMove = (request: MoveRequest): MovePlan | undefined => {
@@ -108,7 +154,8 @@ export const planMove = (request: MoveRequest): MovePlan | undefined => {
   const landing = measureLanding(request, axis, onAxis.getComponent(axis))
   return {
     axes: [axis],
-    offset: new Vector3().setComponent(axis, landing),
+    offset: new Vector3().setComponent(axis, landing.offset),
+    snaps: listSnaps([landing]),
   }
 }
 
@@ -124,12 +171,11 @@ export const planPlaneMove = (request: MoveRequest): MovePlan | undefined => {
     new Vector3(),
   )
   if (onPlane === null) return undefined
+  const alongX = measureLanding(request, 0, onPlane.x)
+  const alongY = measureLanding(request, 1, onPlane.y)
   return {
     axes: [0, 1],
-    offset: new Vector3(
-      measureLanding(request, 0, onPlane.x),
-      measureLanding(request, 1, onPlane.y),
-      0,
-    ),
+    offset: new Vector3(alongX.offset, alongY.offset, 0),
+    snaps: listSnaps([alongX, alongY]),
   }
 }
