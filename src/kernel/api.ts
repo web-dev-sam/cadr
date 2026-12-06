@@ -6,6 +6,8 @@ export type MeshBuffers = {
   triangles: Uint32Array
 }
 
+export type SizedMesh = { buffers: MeshBuffers; builtSize: Vec3 }
+
 export type ShapeGeometry = Pick<
   ShapeLayer,
   'primitive' | 'size' | 'edgeRadius'

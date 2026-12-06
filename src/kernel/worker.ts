@@ -24,7 +24,9 @@ type MeshQuality = { tolerance: number; angularTolerance: number }
 
 // Holes and clips grow this much every way, so a face flush with a solid's leaves no paper-thin skin.
 const overshoot = 0.01
-const screenQuality: MeshQuality = { tolerance: 0.02, angularTolerance: 10 }
+// Screen meshes stay within 0.1% of a shape's size of its surface, not a fixed distance: a large
+// sphere at 0.02 mm takes hundreds of milliseconds to mesh and looks no rounder.
+const screenTolerance = { least: 0.02, share: 0.001 }
 const printQuality: MeshQuality = { tolerance: 0.01, angularTolerance: 5 }
 const worldAxes: [Vec3, Vec3, Vec3] = [
   [1, 0, 0],
@@ -170,6 +172,14 @@ const sendMeshes = (meshes: MeshBuffers[]) =>
     ]),
   )
 
+const measureScreenQuality = ({ size }: ShapeGeometry): MeshQuality => ({
+  tolerance: Math.max(
+    screenTolerance.least,
+    Math.max(...size) * screenTolerance.share,
+  ),
+  angularTolerance: 10,
+})
+
 const api: KernelApi = {
   load: () => loading,
   buildShapes: requests =>
@@ -178,7 +188,7 @@ const api: KernelApi = {
         const part = buildPart(request)
         return part === undefined
           ? createEmptyMesh()
-          : convertShape(part, screenQuality)
+          : convertShape(part, measureScreenQuality(request.geometry))
       }),
     ),
   buildPrint: objects =>

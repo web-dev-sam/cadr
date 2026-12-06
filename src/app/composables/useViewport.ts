@@ -4,7 +4,7 @@ import type { MaybeRefOrGetter } from 'vue'
 import { useElementSize } from '@vueuse/core'
 
 import type { Doc, Id, Vec3 } from '../../document/types'
-import type { MeshBuffers } from '../../kernel/api'
+import type { SizedMesh } from '../../kernel/api'
 import { createViewport } from '../../viewport/createViewport'
 import type { Viewport, ViewportEvents } from '../../viewport/createViewport'
 import type { AxisGuide } from '../../viewport/moveTool'
@@ -13,7 +13,7 @@ import { useNavigationKeys } from './useNavigationKeys'
 type ViewportOptions = ViewportEvents & {
   canvas: MaybeRefOrGetter<HTMLCanvasElement | null>
   doc: MaybeRefOrGetter<Doc>
-  meshes: MaybeRefOrGetter<Record<Id, MeshBuffers>>
+  meshes: MaybeRefOrGetter<Record<Id, SizedMesh>>
   selection: MaybeRefOrGetter<readonly Id[]>
   isEditing: MaybeRefOrGetter<boolean>
   bed: MaybeRefOrGetter<Vec3>

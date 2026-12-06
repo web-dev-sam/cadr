@@ -262,7 +262,7 @@ Pick from the parking lot (section 7) based on M6 feedback, not before.
 | Risk | Found at | Fallback |
 |---|---|---|
 | OCCT WASM too slow or heavy | M0 | Manifold kernel (lose fillets) or hybrid |
-| Rebuilding with the kernel too slow while typing or dragging | M3, M4 | Rebuild only the changed group; faint-copy preview, cut on release |
+| Rebuilding with the kernel too slow while typing or dragging | M3, M4 | Done: screen meshes at 0.1% of a shape's size; the old mesh stretches to a new size until its rebuild arrives. Open: clips on rounded parts take about 0.3 s per part (skip parts wholly inside, return parts one by one, several workers) |
 | Edge radius fails on small or thin shapes (OCCT fillet errors) | M3 | Cap the radius below half the smallest side; mark the field red with the reason |
 | Holes flush with a face leave thin skins (coplanar booleans) | M4 | Let holes overshoot faces they touch by a hair, automatically |
 | Tree drag and drop gets fiddly | M2 | Group and ungroup by shortcut first, drag later |

@@ -2,7 +2,7 @@ import { computed, onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
 import type { Doc, Id } from '../../document/types'
-import type { MeshBuffers, MeshRequest, PrintPart } from '../../kernel/api'
+import type { MeshRequest, PrintPart, SizedMesh } from '../../kernel/api'
 import { planCuts } from '../../kernel/planCuts'
 import { startKernel } from '../../kernel/startKernel'
 
@@ -16,12 +16,12 @@ export type KernelStatus =
  * skips the values it passed while the worker was busy.
  */
 export const useKernelMeshes = (doc: MaybeRefOrGetter<Doc>) => {
-  const meshes = shallowRef<Record<Id, MeshBuffers>>({})
+  const meshes = shallowRef<Record<Id, SizedMesh>>({})
   const status = shallowRef<KernelStatus>({ phase: 'loading' })
   const isLoaded = shallowRef(false)
   const { kernel, stop } = startKernel()
   onScopeDispose(stop)
-  const built = new Map<string, MeshBuffers>()
+  const built = new Map<string, SizedMesh>()
   let isBuilding = false
 
   const shapes = computed(() =>
@@ -34,7 +34,7 @@ export const useKernelMeshes = (doc: MaybeRefOrGetter<Doc>) => {
 
   // A shape shows its last mesh until the one for its new size arrives, so it never blinks out.
   const showBuilt = () => {
-    const next: Record<Id, MeshBuffers> = {}
+    const next: Record<Id, SizedMesh> = {}
     for (const { id, key } of shapes.value) {
       const mesh = built.get(key) ?? meshes.value[id]
       if (mesh !== undefined) next[id] = mesh
@@ -65,9 +65,10 @@ export const useKernelMeshes = (doc: MaybeRefOrGetter<Doc>) => {
       const results = await kernel.buildShapes(
         missing.map(([, request]) => request),
       )
-      missing.forEach(([key], index) => {
-        const mesh = results[index]
-        if (mesh !== undefined) built.set(key, mesh)
+      missing.forEach(([key, request], index) => {
+        const buffers = results[index]
+        if (buffers !== undefined)
+          built.set(key, { buffers, builtSize: request.geometry.size })
       })
       status.value = { phase: 'ready' }
     } finally {

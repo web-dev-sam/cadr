@@ -5,19 +5,27 @@ import {
   Group,
   MathUtils,
   Mesh,
+  Quaternion,
   Vector3,
 } from 'three'
 import type { Object3D } from 'three'
 
 import { measureHalfExtents } from '../../document/tree'
 import type { Doc, Id, Vec3 } from '../../document/types'
-import type { MeshBuffers } from '../../kernel/api'
-import { createAnchorDot, createCentreMarks, disposeMarks } from './centreMarks'
+import type { MeshBuffers, SizedMesh } from '../../kernel/api'
+import {
+  createAnchorDot,
+  createCentreMarks,
+  createLoopMaterial,
+  disposeMarks,
+} from './centreMarks'
 import { createMaterials } from './materials'
 import type { Look } from './materials'
 import { listOffBed } from './offBed'
 
-type BuiltGeometry = { buffers: MeshBuffers; geometry: BufferGeometry }
+type BuiltGeometry = { mesh: SizedMesh; geometry: BufferGeometry }
+
+const unitScale = new Vector3(1, 1, 1)
 
 const buildGeometry = ({ vertices, normals, triangles }: MeshBuffers) => {
   const geometry = new BufferGeometry()
@@ -90,6 +98,7 @@ export const createModels = () => {
   const marks = new Group()
   const loops = new Group()
   const dot = createAnchorDot()
+  const loopMaterial = createLoopMaterial()
   marks.add(loops, dot)
   const materials = createMaterials()
   const objects = new Map<Id, Object3D>()
@@ -114,10 +123,14 @@ export const createModels = () => {
       const mesh = objects.get(id)
       if (layer?.kind !== 'shape' || mesh === undefined || !isShown(mesh))
         continue
-      const shapeLoops = createCentreMarks(layer)
+      const shapeLoops = createCentreMarks(layer, loopMaterial)
       mesh.updateWorldMatrix(true, false)
+      // Unscaled: the loops are drawn at the layer's size, while its mesh may be stretched to it.
+      const centre = new Vector3()
+      const turn = new Quaternion()
+      mesh.matrixWorld.decompose(centre, turn, new Vector3())
       shapeLoops.matrixAutoUpdate = false
-      shapeLoops.matrix.copy(mesh.matrixWorld)
+      shapeLoops.matrix.compose(centre, turn, unitScale)
       loops.add(shapeLoops)
     }
     // The anchor, not the centre: the point the position fields set, which X 0 Y 0 Z 0 puts in the plate centre.
@@ -193,6 +206,11 @@ export const createModels = () => {
         object.position.set(x, y, z + half[2])
         const [turnX, turnY, turnZ] = layer.rotation.map(MathUtils.degToRad)
         object.rotation.set(turnX ?? 0, turnY ?? 0, turnZ ?? 0)
+        const builtSize = geometries.get(id)?.mesh.builtSize ?? layer.size
+        const [stretchX = 1, stretchY = 1, stretchZ = 1] = layer.size.map(
+          (side, axis) => side / (builtSize[axis] ?? side),
+        )
+        object.scale.set(stretchX, stretchY, stretchZ)
         halfExtents.set(object, new Vector3(...half))
       } else {
         object.position.set(0, 0, 0)
@@ -225,13 +243,13 @@ export const createModels = () => {
       doc = next
       sync()
     },
-    showMeshes: (meshes: Record<Id, MeshBuffers>) => {
+    showMeshes: (meshes: Record<Id, SizedMesh>) => {
       const old = geometries
       geometries = new Map(
-        Object.entries(meshes).map(([id, buffers]): [Id, BuiltGeometry] => {
+        Object.entries(meshes).map(([id, mesh]): [Id, BuiltGeometry] => {
           const kept = old.get(id)
-          if (kept?.buffers === buffers) return [id, kept]
-          return [id, { buffers, geometry: buildGeometry(buffers) }]
+          if (kept?.mesh === mesh) return [id, kept]
+          return [id, { mesh, geometry: buildGeometry(mesh.buffers) }]
         }),
       )
       sync()
@@ -264,6 +282,7 @@ export const createModels = () => {
     dispose: () => {
       for (const { geometry } of geometries.values()) geometry.dispose()
       disposeMarks(marks)
+      loopMaterial.dispose()
       materials.dispose()
     },
   }

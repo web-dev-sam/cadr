@@ -17,7 +17,7 @@ import {
 import type { Object3D } from 'three'
 
 import type { Doc, Id, Vec3 } from '../document/types'
-import type { MeshBuffers } from '../kernel/api'
+import type { SizedMesh } from '../kernel/api'
 import { startNavigation } from './camera/navigation'
 import { createViewCube } from './camera/viewCube'
 import { startInspection } from './inspection'
@@ -49,7 +49,7 @@ export type Viewport = {
   /** Outlines the bed and paints the shapes that reach past it red. */
   showBed: (bed: Vec3) => void
   showDocument: (doc: Doc) => void
-  showMeshes: (meshes: Record<Id, MeshBuffers>) => void
+  showMeshes: (meshes: Record<Id, SizedMesh>) => void
   /** Selected layers are painted in the highlight colour, and holes drawn, only while editing. */
   showSelection: (ids: readonly Id[], isEditing: boolean) => void
   resize: (width: number, height: number) => void

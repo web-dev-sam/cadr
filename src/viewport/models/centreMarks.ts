@@ -38,11 +38,24 @@ const listSectionPoints = (halfA: number, halfB: number, radius: number) => {
   return [...points, ...points.slice(0, 1)]
 }
 
+/** Dashes measured in shares of a shape's largest side, so one material serves every shape and never recompiles. */
+export const createLoopMaterial = () =>
+  new LineDashedMaterial({
+    color: 0x1e293b,
+    dashSize: 0.04,
+    gapSize: 0.03,
+    transparent: true,
+    opacity: 0.8,
+  })
+
 /**
  * Dashed loops round the middle of a shape, one across each of its own axes, in its own frame. Each
  * sits a hair outside the surface so it draws on it rather than flickering into it.
  */
-export const createCentreMarks = (shape: ShapeLayer) => {
+export const createCentreMarks = (
+  shape: ShapeLayer,
+  material: LineDashedMaterial,
+) => {
   const [width, depth, height] = shape.size
   const largest = Math.max(width, depth, height)
   const lift = largest * 0.004 + 0.02
@@ -66,14 +79,8 @@ export const createCentreMarks = (shape: ShapeLayer) => {
       place: ({ x, y }: Vector2) => new Vector3(x, y, 0),
     },
   ]
-  const material = new LineDashedMaterial({
-    color: 0x1e293b,
-    dashSize: largest * 0.04,
-    gapSize: largest * 0.03,
-    transparent: true,
-    opacity: 0.8,
-  })
   const loops = new Group()
+  const toShare = 1 / largest
   for (const {
     halves: [halfA = 0, halfB = 0],
     radius,
@@ -85,6 +92,9 @@ export const createCentreMarks = (shape: ShapeLayer) => {
       material,
     )
     loop.computeLineDistances()
+    const distances = loop.geometry.getAttribute('lineDistance')
+    for (let i = 0; i < distances.count; i++)
+      distances.setX(i, distances.getX(i) * toShare)
     loops.add(loop)
   }
   return loops
@@ -123,7 +133,6 @@ export const disposeMarks = (object: Object3D) => {
   object.traverse(child => {
     if (child instanceof Line) {
       child.geometry.dispose()
-      if (child.material instanceof LineDashedMaterial) child.material.dispose()
     } else if (child instanceof Points) {
       child.geometry.dispose()
       if (child.material instanceof PointsMaterial) {
