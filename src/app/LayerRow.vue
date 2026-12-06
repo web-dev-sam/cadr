@@ -95,11 +95,13 @@ function finishRenaming() {
       <ChevronDown v-else class="size-3.5" />
     </button>
     <span v-else class="w-5 shrink-0" />
-    <!-- A hole's icon is dashed, like its faint copy in the view. -->
+    <!-- A hole's or clip's icon is dashed, like its faint copy in the view. -->
     <component
       :is="icon"
       class="size-3.5 shrink-0 text-muted-foreground"
-      :class="role === 'hole' ? '[stroke-dasharray:2_2]' : ''"
+      :class="
+        role === 'hole' || role === 'clip' ? '[stroke-dasharray:2_2]' : ''
+      "
     />
     <input
       v-if="isRenaming"

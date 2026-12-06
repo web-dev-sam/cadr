@@ -80,7 +80,7 @@ export const measureHalfExtents = ({
   return [measureAlong(rowX), measureAlong(rowY), measureAlong(rowZ)]
 }
 
-/** The bottom middle and size of the box round what `ids` print as turned; holes only when nothing else. */
+/** The bottom middle and size of the box round what `ids` print as turned; holes and clips only when nothing else. */
 export const measureBounds = (
   doc: Doc,
   ids: readonly Id[],
@@ -91,7 +91,7 @@ export const measureBounds = (
       const layer = doc.nodes[id]
       return layer?.kind === 'shape' ? [layer] : []
     })
-  const printed = shapes.filter(shape => shape.role !== 'hole')
+  const printed = shapes.filter(shape => shape.role === 'solid')
   const measured = printed.length > 0 ? printed : shapes
   if (measured.length === 0) return undefined
   const boxes = measured.map(({ anchor, ...shape }) => {

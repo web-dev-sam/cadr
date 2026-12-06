@@ -89,8 +89,8 @@ export const listOtherBounds = (
 
 /**
  * The document as three.js objects: a Group per group, a Mesh per shape turned about its centre and
- * placed, each kept by id across changes so the camera and tools can hold on to them. Holes are drawn
- * only in edit mode.
+ * placed, each kept by id across changes so the camera and tools can hold on to them. Holes and clips
+ * are drawn only in edit mode.
  */
 export const createModels = () => {
   const root = new Group()
@@ -146,16 +146,16 @@ export const createModels = () => {
       dot.position.set(...inspectedLayer.anchor)
   }
 
-  const isHole = (object: Object3D) => {
+  const isTool = (object: Object3D) => {
     const id = ids.get(object)
     const layer = id === undefined ? undefined : doc.nodes[id]
-    return layer?.kind === 'shape' && layer.role === 'hole'
+    return layer?.kind === 'shape' && layer.role !== 'solid'
   }
 
   const paintLayer = (object: Object3D | undefined, look: Look) => {
     object?.traverse(child => {
       if (child instanceof Mesh)
-        child.material = materials.find(isHole(child), look)
+        child.material = materials.find(isTool(child), look)
     })
   }
 
@@ -164,7 +164,7 @@ export const createModels = () => {
       const id = ids.get(child)
       const look = id !== undefined && offBed.has(id) ? 'offBed' : 'plain'
       if (child instanceof Mesh)
-        child.material = materials.find(isHole(child), look)
+        child.material = materials.find(isTool(child), look)
     })
     if (hovered !== undefined) paintLayer(objects.get(hovered), 'hovered')
     if (isEditing) {
@@ -199,8 +199,8 @@ export const createModels = () => {
       if (layer === undefined || object === undefined) continue
       object.visible = !layer.hidden
       if (layer.kind === 'shape') {
-        object.visible &&= layer.role !== 'hole' || isEditing
-        object.castShadow = layer.role !== 'hole'
+        object.visible &&= layer.role === 'solid' || isEditing
+        object.castShadow = layer.role === 'solid'
         const [x, y, z] = layer.anchor
         const half = measureHalfExtents(layer)
         object.position.set(x, y, z + half[2])

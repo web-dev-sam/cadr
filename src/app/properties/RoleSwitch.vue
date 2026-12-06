@@ -11,7 +11,7 @@ const choices: { role: Role; label: string; hint: string }[] = [
   {
     role: 'clip',
     label: 'Clip',
-    hint: 'Printed, and removes what is outside it, in its group',
+    hint: 'Not printed; removes what is outside it, in its group',
   },
 ]
 

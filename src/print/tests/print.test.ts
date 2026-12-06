@@ -79,6 +79,19 @@ describe('planExport', () => {
       centre: [0, 0, 15],
     })
   })
+
+  it('leaves out clips', () => {
+    const commands: Command[] = [
+      {
+        type: 'group',
+        payload: { ids: ['small-box', 'peg'], groupId: 'base' },
+      },
+      { type: 'setRole', payload: { ids: ['peg'], role: 'clip' } },
+    ]
+    const doc = commands.reduce(applyCommand, createTestDocument())
+    const base = planExport(doc).find(object => object.name === 'Group 1')
+    expect(base?.parts).toHaveLength(1)
+  })
 })
 
 describe('mesh files', () => {

@@ -26,7 +26,7 @@ export const listOffBed = (
     const id = findId(child)
     const layer = id === undefined ? undefined : doc.nodes[id]
     if (!(child instanceof Mesh) || layer?.kind !== 'shape') return
-    if (layer.role === 'hole') return
+    if (layer.role !== 'solid') return
     if (!bed.containsBox(new Box3().setFromObject(child, true)))
       offBed.add(layer.id)
   })

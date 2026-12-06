@@ -10,7 +10,7 @@ const listPrinted = (doc: Doc, id: Id): ShapeLayer[] => {
   if (layer === undefined || layer.hidden) return []
   if (layer.kind === 'group')
     return layer.children.flatMap(child => listPrinted(doc, child))
-  return layer.role === 'hole' ? [] : [layer]
+  return layer.role === 'solid' ? [layer] : []
 }
 
 /** One object per top-level layer that prints anything: its solids as cut, clipped and placed. */

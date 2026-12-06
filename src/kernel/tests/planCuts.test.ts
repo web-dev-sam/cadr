@@ -126,6 +126,17 @@ describe('clips', () => {
     expect(plan.peg?.clips).toEqual([])
   })
 
+  it('lets a group of only clips trim its parent’s group', () => {
+    const plan = planAfter(
+      setRole('hole', 'clip'),
+      group(['hole'], 'clips'),
+      group(['clips', 'large-box'], 'part'),
+    )
+    expect(plan['large-box']?.clips).toHaveLength(1)
+    expect(plan['large-box']?.clips[0]).toHaveLength(1)
+    expect(plan['tall-box']?.clips).toEqual([])
+  })
+
   it('does nothing while hidden', () => {
     const plan = planAfter(...clipLarge, {
       type: 'setHidden',

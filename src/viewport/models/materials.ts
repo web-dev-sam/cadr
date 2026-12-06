@@ -8,7 +8,7 @@ const colours: Record<Look, number> = {
   hovered: 0x8fb3f0,
   offBed: 0xe5484d,
 }
-const plainHoleColour = 0xc4cad4
+const plainToolColour = 0xc4cad4
 // A flush highlighted face wins by a nudge smaller than the centre loops' lift; selected beats hovered.
 const depthNudges: Record<Look, [number, number]> = {
   plain: [0, 0],
@@ -16,42 +16,42 @@ const depthNudges: Record<Look, [number, number]> = {
   hovered: [-0.5, -2],
   offBed: [0, 0],
 }
-const holeOpacities: Record<Look, number> = {
+const toolOpacities: Record<Look, number> = {
   plain: 0.25,
   selected: 0.45,
   hovered: 0.35,
   offBed: 0.25,
 }
 
-const createMaterial = (isHole: boolean, look: Look) => {
+const createMaterial = (isTool: boolean, look: Look) => {
   const [factor, units] = depthNudges[look]
   return new MeshStandardMaterial({
-    color: isHole && look === 'plain' ? plainHoleColour : colours[look],
+    color: isTool && look === 'plain' ? plainToolColour : colours[look],
     roughness: 0.6,
     polygonOffset: look === 'selected' || look === 'hovered',
     polygonOffsetFactor: factor,
     polygonOffsetUnits: units,
-    // A hole is a faint see-through copy: the cut shows through it, and it hides nothing behind it.
-    transparent: isHole,
-    opacity: isHole ? holeOpacities[look] : 1,
-    depthWrite: !isHole,
+    // A hole or clip is a faint see-through copy: the cut shows through it, and it hides nothing behind it.
+    transparent: isTool,
+    opacity: isTool ? toolOpacities[look] : 1,
+    depthWrite: !isTool,
   })
 }
 
-const createLooks = (isHole: boolean): Record<Look, MeshStandardMaterial> => ({
-  plain: createMaterial(isHole, 'plain'),
-  selected: createMaterial(isHole, 'selected'),
-  hovered: createMaterial(isHole, 'hovered'),
-  offBed: createMaterial(isHole, 'offBed'),
+const createLooks = (isTool: boolean): Record<Look, MeshStandardMaterial> => ({
+  plain: createMaterial(isTool, 'plain'),
+  selected: createMaterial(isTool, 'selected'),
+  hovered: createMaterial(isTool, 'hovered'),
+  offBed: createMaterial(isTool, 'offBed'),
 })
 
 export const createMaterials = () => {
   const solid = createLooks(false)
-  const hole = createLooks(true)
+  const tool = createLooks(true)
   return {
-    find: (isHole: boolean, look: Look) => (isHole ? hole : solid)[look],
+    find: (isTool: boolean, look: Look) => (isTool ? tool : solid)[look],
     dispose: () => {
-      for (const material of [solid, hole].flatMap(Object.values))
+      for (const material of [solid, tool].flatMap(Object.values))
         material.dispose()
     },
   }

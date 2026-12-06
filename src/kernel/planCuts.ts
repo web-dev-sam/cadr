@@ -1,5 +1,13 @@
 import { measureHalfExtents } from '../document/tree'
-import type { Axis, Doc, Id, Layer, ShapeLayer, Vec3 } from '../document/types'
+import type {
+  Axis,
+  Doc,
+  Id,
+  Layer,
+  Role,
+  ShapeLayer,
+  Vec3,
+} from '../document/types'
 import type { MeshRequest, ShapeGeometry, Tool } from './api'
 
 type Placed = { shape: ShapeLayer; centre: Vec3; low: Vec3; high: Vec3 }
@@ -36,31 +44,25 @@ const describeGeometry = ({
   edgeRadius,
 }: ShapeLayer): ShapeGeometry => ({ primitive, size, edgeRadius })
 
-/** A group of nothing but holes, and groups of them, is a hole of its parent's group. */
-const isHoleOnly = (doc: Doc, layer: Layer): boolean =>
+/** A group of nothing but holes (or clips), and groups of them, is a hole (or clip) of its parent's group. */
+const isRoleOnly = (doc: Doc, layer: Layer, role: Role): boolean =>
   layer.kind === 'shape'
-    ? layer.role === 'hole'
+    ? layer.role === role
     : layer.children.length > 0 &&
       layer.children.every(id => {
         const child = doc.nodes[id]
-        return child !== undefined && isHoleOnly(doc, child)
+        return child !== undefined && isRoleOnly(doc, child, role)
       })
 
 // Hidden holes and clips do nothing, so the result always matches what is drawn.
-const listHoles = (doc: Doc, ids: readonly Id[]): ShapeLayer[] =>
+const listTools = (doc: Doc, ids: readonly Id[], role: Role): ShapeLayer[] =>
   ids.flatMap(id => {
     const layer = doc.nodes[id]
-    if (layer === undefined || layer.hidden || !isHoleOnly(doc, layer))
+    if (layer === undefined || layer.hidden || !isRoleOnly(doc, layer, role))
       return []
-    return layer.kind === 'shape' ? [layer] : listHoles(doc, layer.children)
-  })
-
-const listClips = (doc: Doc, ids: readonly Id[]): ShapeLayer[] =>
-  ids.flatMap(id => {
-    const layer = doc.nodes[id]
-    return layer?.kind === 'shape' && layer.role === 'clip' && !layer.hidden
+    return layer.kind === 'shape'
       ? [layer]
-      : []
+      : listTools(doc, layer.children, role)
   })
 
 const isOverlapping = (one: Placed, other: Placed) =>
@@ -99,26 +101,26 @@ const planGroup = (
   outer: Tools,
   requests: Record<Id, MeshRequest>,
 ) => {
-  const ownClips = listClips(doc, ids).map(place)
+  const ownClips = listTools(doc, ids, 'clip').map(place)
   const tools: Tools = {
-    holes: [...outer.holes, ...listHoles(doc, ids).map(place)],
+    holes: [...outer.holes, ...listTools(doc, ids, 'hole').map(place)],
     clips: ownClips.length > 0 ? [...outer.clips, ownClips] : outer.clips,
   }
   for (const id of ids) {
     const layer = doc.nodes[id]
     if (layer?.kind === 'group') planGroup(doc, layer.children, tools, requests)
-    else if (layer?.role === 'hole') {
+    else if (layer?.role === 'solid')
+      requests[id] = planSolid(place(layer), tools)
+    else if (layer !== undefined) {
       const geometry = describeGeometry(layer)
       requests[id] = { geometry, rotation: unturned, holes: [], clips: [] }
-    } else if (layer?.role === 'clip')
-      requests[id] = planSolid(place(layer), { ...tools, clips: outer.clips })
-    else if (layer !== undefined) requests[id] = planSolid(place(layer), tools)
+    }
   }
 }
 
 /**
- * Each shape's mesh: a hole as it is; a solid minus the holes of its group and outer groups that reach
- * it, trimmed to the inside of their clips. Clips of one group keep what is inside any of them.
+ * Each shape's mesh: a hole or clip as it is; a solid minus the holes of its group and outer groups
+ * that reach it, trimmed to the inside of their clips. Clips of one group keep what is inside any of them.
  */
 export const planCuts = (doc: Doc): Record<Id, MeshRequest> => {
   const requests: Record<Id, MeshRequest> = {}
