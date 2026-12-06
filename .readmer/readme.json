@@ -1,0 +1,43 @@
+{
+  "title": "cadr",
+  "tagline": "A Figma-like 3D modeler in the browser, for web devs who 3D print. 🧊",
+  "why": [
+    "I write web apps and I 3D print. I wanted a modeler that works the way the tools I already use do: Figma's layers, groups and a property pane with exact numbers.",
+    "No sketches, faces or edges to learn. That is enough to model a case or a bracket.",
+    "So a model in cadr is just shapes in a layer tree. A shape is a solid, a hole that cuts its group, or a clip that keeps only what lies inside it."
+  ],
+  "sections": [
+    {
+      "title": "How it looks",
+      "images": ["docs/screenshot.png"]
+    },
+    {
+      "title": "What works",
+      "bullets": [
+        "Box, cylinder and sphere, added from the top bar in edit mode. A new shape lands in the plate centre and the camera slides to it.",
+        "Property pane for position, size, rotation and edge radius. Drag a field sideways to change it, or click and type arithmetic (`85/2+5`, `+5`, `200%`).",
+        "Solid / Hole / Clip. A hole cuts the solids of its group, nested groups included; a clip keeps only what lies inside it. At the top level both act on everything.",
+        "Layers panel like Figma's: rename, hide, delete, drag to reorder or regroup, `Cmd+G` / `Cmd+Shift+G`, copy and paste.",
+        "Turntable camera that orbits the focused shape, a view cube, `Shift+1` to frame everything, `Shift+2` to frame the selection.",
+        "Move tool (`M`) on the plane, or along an axis with `Shift`, snapping to the grid and to other shapes' sides and centres.",
+        "Hold `Alt` over a shape to see its name, position, size and rotation.",
+        "Undo and redo for every change. The document saves itself in the browser."
+      ]
+    },
+    {
+      "title": "Status",
+      "body": "Early. Milestones M0 to M4.1 of [PLAN.md](PLAN.md) are in. Next is printing: a bed outline and STL/3MF export. The geometry is real solid modeling: [replicad](https://replicad.xyz) (OpenCascade compiled to WASM) runs in a web worker, and three.js draws the result."
+    },
+    {
+      "title": "Develop",
+      "body": [
+        "```sh",
+        "pnpm install",
+        "just dev       # dev server",
+        "just preview   # the production build, served locally",
+        "just check     # typecheck, lint, format, size and readability rules, dead code, tests, build",
+        "```"
+      ]
+    }
+  ]
+}
