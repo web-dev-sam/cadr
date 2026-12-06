@@ -3,7 +3,6 @@ import {
   Box3,
   Matrix4,
   PerspectiveCamera,
-  Plane,
   Quaternion,
   Raycaster,
   Scene,
@@ -53,8 +52,6 @@ export type Viewport = {
   frameSelection: () => void
   /** Slides the camera along with the selection after it moved, keeping its angle and zoom. */
   followSelection: () => void
-  /** The grid point on the plate in the middle of the view, where a new shape lands. */
-  findDropPoint: () => Vec3
   orbitBy: (azimuth: number, polar: number) => void
   zoomBy: (factor: number) => void
   /** Starts moving the selection; false when nothing selected is drawn. */
@@ -77,9 +74,6 @@ export type ViewportEvents = {
   onMovePreview: (offset: Vec3 | undefined) => void
   onInspect: (inspected: Inspected | undefined) => void
 }
-
-const plate = new Plane(new Vector3(0, 0, 1), 0)
-const snapToGrid = (value: number) => Math.round(value / gridStep) * gridStep
 
 /** A three.js view of the XY build plate, Z up, rendered only when something changed. */
 export const createViewport = (
@@ -235,14 +229,6 @@ export const createViewport = (
     },
     frameSelection: () => navigation.focus(findSelected()),
     followSelection: () => navigation.follow(findSelected()),
-    findDropPoint: () => {
-      const raycaster = new Raycaster()
-      raycaster.setFromCamera(new Vector2(0, 0), camera)
-      const point =
-        raycaster.ray.intersectPlane(plate, new Vector3()) ??
-        controls.getTarget(new Vector3())
-      return [snapToGrid(point.x), snapToGrid(point.y), 0]
-    },
     orbitBy: navigation.orbitBy,
     zoomBy: navigation.zoomBy,
     startMove: () => {

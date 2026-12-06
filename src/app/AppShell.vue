@@ -86,10 +86,8 @@ function chooseLayer(id: Id, isAdding: boolean) {
 }
 
 function addShape(primitive: Primitive) {
-  const anchor = viewport.findDropPoint()
-  if (anchor === undefined) return
   const id = crypto.randomUUID()
-  change({ type: 'add', payload: { id, primitive, anchor } })
+  change({ type: 'add', payload: { id, primitive, anchor: [0, 0, 0] } })
   layers.selectLayer(id)
 }
 

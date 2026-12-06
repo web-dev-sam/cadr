@@ -79,7 +79,6 @@ export const useViewport = ({
     focusAll,
     focusLayer: (id: Id) => viewport?.focusLayer(id),
     followSelection: () => viewport?.followSelection(),
-    findDropPoint: () => viewport?.findDropPoint(),
     startMove: () => viewport?.startMove() ?? false,
     cancelMove: () => viewport?.cancelMove(),
     showAxis: (guide: AxisGuide | undefined) => viewport?.showAxis(guide),
