@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Every code file git tracks (or would: untracked, not ignored) stays within 300 lines, tests included:
+# `.vue`, `.ts`, `.js`, `.css`. Prints each file over the limit; exits 1 if there is one.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+limit=300
+
+over=0
+while IFS= read -r -d '' path; do
+    [[ -f $path ]] || continue
+    # awk counts a last line that lacks its newline, which `wc -l` misses.
+    lines=$(awk 'END { print NR }' "$path")
+    if ((lines > limit)); then
+        echo "$path: $lines lines (limit $limit)"
+        over=1
+    fi
+done < <(git ls-files -z --cached --others --exclude-standard -- '*.ts' '*.vue' '*.js' '*.css' | sort -zu)
+
+if ((over)); then
+    echo "max-lines: split the files above by concern" >&2
+    exit 1
+fi

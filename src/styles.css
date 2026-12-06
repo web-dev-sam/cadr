@@ -1,0 +1,39 @@
+@import 'tailwindcss';
+
+/* `dark:` keeps Tailwind's default, `prefers-color-scheme: dark`: the theme follows the system. */
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+}
+
+:root {
+  color-scheme: light dark;
+  --background: #fbfbfc;
+  --foreground: oklch(0.2 0.006 285);
+  --muted-foreground: oklch(0.5 0.012 285);
+  --destructive: oklch(0.53 0.21 25);
+  --border: oklch(0.2 0.006 285 / 8%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #17171a;
+    --foreground: oklch(0.96 0.003 285);
+    --muted-foreground: oklch(0.68 0.01 285);
+    --destructive: oklch(0.7 0.17 22);
+    --border: oklch(1 0 0 / 8%);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Folders under src hold at most 7 files, tests included: an eighth means more than one concern, so the
+# folder splits into subfolders. Tests live in a `tests/` folder beside the code they test.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+limit=7
+
+files=$(git ls-files --cached --others --exclude-standard -- src |
+    while IFS= read -r path; do [[ -f $path ]] && echo "$path"; done)
+
+failed=0
+while read -r count folder; do
+    if ((count > limit)); then
+        echo "$folder: $count files (limit $limit); split it into subfolders by concern"
+        failed=1
+    fi
+done < <(xargs -r -n1 dirname <<<"$files" | sort | uniq -c)
+
+if misplaced=$(grep -E '\.test\.ts$' <<<"$files" | grep -Ev '/tests/[^/]+$'); then
+    sed 's/$/: move it into a tests\/ folder beside the code it tests/' <<<"$misplaced"
+    failed=1
+fi
+
+exit "$failed"

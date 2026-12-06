@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  // `!` marks production code: `knip --production` counts only these files, so code that only tests
+  // reach shows as unused.
+  "project": ["src/**/*.{ts,vue,css}!", "lint/**/*.{ts,js}", "*.ts"],
+  // The request numbering `cadr/no-hand-rolled-request-counter` sends every out-of-order kernel
+  // request to; once a caller uses it, its exports are checked like any other.
+  "ignoreFiles": ["src/kernel/latestRequest.ts"],
+}

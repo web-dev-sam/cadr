@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Nothing unused stays, and nothing unused is silenced: `scripts/dead-code`, part of `just check`.
+# - knip (`pnpm dead-code`): unused files, exports, types and packages, then again counting production
+#   code only, so code that only tests use shows.
+# - the silencers: knip's `@public` and `@internal` tags and lint-disable comments for unused code.
+set -uo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+failed=0
+pnpm --silent dead-code || failed=1
+
+# rg: 0 found, 1 none, 2 an error (perhaps with hits too): only a clean "none" passes.
+status=0
+rg -n '@public\b|@internal\b|(oxlint|eslint)-disable.*no-unused' src lint || status=$?
+if ((status == 0)); then
+    echo "dead-code: the lines above silence an unused-code finding; delete the unused code instead" >&2
+    failed=1
+elif ((status != 1)); then
+    echo "dead-code: rg failed (exit $status)" >&2
+    failed=1
+fi
+
+exit "$failed"

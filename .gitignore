@@ -1,0 +1,10 @@
+node_modules
+dist
+*.log
+*.local
+*.tsbuildinfo
+.env
+.env.*
+.idea
+.DS_Store
+*.sw?

@@ -1,0 +1,43 @@
+{
+  "name": "cadr",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit && vue-tsc --noEmit -p tsconfig.node.json",
+    "format": "oxfmt",
+    "test": "vitest run",
+    "lint": "oxlint --deny-warnings src",
+    "readability": "node lint/readability/index.ts",
+    "dead-code": "knip && knip --production"
+  },
+  "dependencies": {
+    "@vueuse/core": "^15.1.0",
+    "camera-controls": "^3.1.2",
+    "comlink": "^4.4.2",
+    "replicad": "^1.2.1",
+    "replicad-opencascadejs": "^1.2.1",
+    "three": "^0.187.0",
+    "vue": "3.5.47"
+  },
+  "devDependencies": {
+    "@ast-grep/napi": "^0.51.3",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/compiler-dom": "3.5.47",
+    "@vue/compiler-sfc": "3.5.47",
+    "knip": "^6.52.0",
+    "oxfmt": "^0.81.0",
+    "oxlint": "1.96.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "6.0.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "vue-tsc": "3.4.0"
+  }
+}

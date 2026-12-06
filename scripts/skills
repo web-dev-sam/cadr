@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Vendors upstream agent skills into .omp/skills, committed so every agent of a run has them:
+# `scripts/skills [source [ref]]`; no source refreshes all of them at their default branch. A source's
+# folders are replaced whole and its commit recorded in .omp/skills/VENDORED.md. Where a skill and
+# cadr's rules disagree, cadr's rules win: AGENTS.md *Vue skills*.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+# name|repository|license copied as|path in the repository:path under .omp/skills ...
+sources=(
+    "vue|https://github.com/vuejs-ai/skills.git|LICENSE-vuejs-ai|skills/vue-best-practices:vue-best-practices skills/vue-testing-best-practices:vue-testing-best-practices skills/create-adaptable-composable:create-adaptable-composable"
+)
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+record=.omp/skills/VENDORED.md
+
+vendor() {
+    local name=$1 repo=$2 license=$3 paths=$4 ref=$5 commit pair line
+    git clone --quiet "$repo" "$work/$name"
+    if [[ -n $ref ]]; then git -C "$work/$name" checkout --quiet "$ref"; fi
+    commit=$(git -C "$work/$name" rev-parse HEAD)
+    for pair in $paths; do
+        rm -rf ".omp/skills/${pair#*:}"
+        mkdir -p "$(dirname ".omp/skills/${pair#*:}")"
+        cp -r "$work/$name/${pair%%:*}" ".omp/skills/${pair#*:}"
+    done
+    cp "$work/$name/LICENSE" ".omp/skills/$license"
+    line="- \`$name\` from $repo at \`$commit\` (MIT, \`$license\`)"
+    grep -v "^- \`$name\` " "$record" >"$work/record" || true
+    echo "$line" >>"$work/record"
+    mv "$work/record" "$record"
+    echo "skills: $name at $commit"
+}
+
+[[ -f $record ]] || printf '# Vendored skills\n\nCopied unchanged by `just skills`; do not edit them here.\n\n' >"$record"
+found=0
+for source in "${sources[@]}"; do
+    IFS='|' read -r name repo license paths <<<"$source"
+    if [[ -z ${1:-} || $1 == "$name" ]]; then
+        vendor "$name" "$repo" "$license" "$paths" "${2:-}"
+        found=1
+    fi
+done
+((found)) || { echo "skills: no source named $1" >&2; exit 2; }

@@ -1,0 +1,76 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "jsPlugins": ["./lint/cadr.js"],
+  "plugins": ["typescript", "vue"],
+  "categories": {
+    "correctness": "error"
+  },
+  "rules": {
+    "cadr/no-provide-inject": "error",
+    "cadr/no-hand-rolled-request-counter": "error",
+    "cadr/name-words": "error",
+    "cadr/function-verb": "error",
+    "cadr/template-ref-name": "error",
+    "cadr/script-setup-order": "error",
+    "id-length": [
+      "error",
+      {
+        "min": 3,
+        "properties": "never",
+        "exceptions": ["i", "x", "y", "z", "id", "ok", "to"]
+      }
+    ],
+    "no-unused-vars": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/consistent-type-assertions": [
+      "error",
+      {
+        "assertionStyle": "never"
+      }
+    ],
+    "sort-imports": [
+      "error",
+      {
+        "ignoreDeclarationSort": true,
+        "ignoreCase": false
+      }
+    ],
+    "vue/define-props-declaration": ["error", "type-based"],
+    "vue/define-emits-declaration": ["error", "type-based"],
+    "vue/require-typed-ref": "error"
+  },
+  "ignorePatterns": [
+    "dist/",
+    "node_modules/",
+    "**/*.d.ts",
+    "vite.config.ts",
+    "vitest.config.ts"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "src/viewport/**",
+        "src/document/**",
+        "src/kernel/**",
+        "src/print/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["vue", "pinia", "@vueuse/*", "*.vue"],
+                "message": "viewport/, document/, kernel/ and print/ are plain TypeScript: Vue lives in app/ and stores/ only."
+              },
+              {
+                "group": ["**/app/**", "**/stores/**"],
+                "message": "The core folders never reach into the Vue shell; app/ and stores/ import the core, not the other way round."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
