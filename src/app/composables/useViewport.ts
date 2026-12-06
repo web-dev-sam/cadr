@@ -83,5 +83,6 @@ export const useViewport = ({
     startMove: () => viewport?.startMove() ?? false,
     cancelMove: () => viewport?.cancelMove(),
     showAxis: (guide: AxisGuide | undefined) => viewport?.showAxis(guide),
+    showHovered: (id: Id | undefined) => viewport?.showHovered(id),
   }
 }

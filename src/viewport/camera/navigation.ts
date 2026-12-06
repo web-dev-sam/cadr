@@ -41,6 +41,7 @@ export type Navigation = {
   allowRightDrag: (isAllowed: boolean) => void
   /** Lets a tool that just started act on where the cursor already is. */
   refreshTool: () => void
+  pick: (x: number, y: number) => Object3D | undefined
   stop: () => void
 }
 
@@ -216,6 +217,7 @@ export const startNavigation = ({
 
   return {
     focus,
+    pick: pickModel,
     follow,
     orbitBy: (azimuth, polar) => {
       void controls.rotate(azimuth, polar, true)

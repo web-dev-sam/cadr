@@ -69,22 +69,31 @@ const positionFields = computed((): Field[] => {
   }))
 })
 
-// A sphere's diameter runs every way, so it has no axis to show.
+// A sphere's radius runs every way, so it has no axis to show. The document keeps diameters; the
+// pane shows a round shape's radius, half of it.
 const sizeFields = computed((): Field[] => {
   if (shape.value === undefined) return []
   const { id, primitive, size } = shape.value
-  const createField = (label: string, name: string, axis: Axis): Field => ({
+  const createField = (
+    label: string,
+    name: string,
+    axis: Axis,
+    share = 1,
+  ): Field => ({
     label,
     name,
-    value: size[axis],
+    value: size[axis] * share,
     unit: 'mm',
     guide: primitive === 'sphere' ? undefined : { axis, isAlongShape: true },
-    percentOf: size[axis],
-    createCommand: value => ({ type: 'setSize', payload: { id, axis, value } }),
+    percentOf: size[axis] * share,
+    createCommand: value => ({
+      type: 'setSize',
+      payload: { id, axis, value: value / share },
+    }),
   })
-  if (primitive === 'sphere') return [createField('D', 'Diameter', 0)]
+  if (primitive === 'sphere') return [createField('R', 'Radius', 0, 0.5)]
   if (primitive === 'cylinder')
-    return [createField('D', 'Diameter', 0), createField('H', 'Height', 2)]
+    return [createField('R', 'Radius', 0, 0.5), createField('H', 'Height', 2)]
   return [
     createField('W', 'Width', 0),
     createField('D', 'Depth', 1),
@@ -156,7 +165,7 @@ const sections = computed(() =>
         <h3 class="text-xs font-medium text-muted-foreground">
           {{ section.title }}
         </h3>
-        <div class="grid grid-cols-3 gap-1.5">
+        <div class="flex flex-col gap-1.5">
           <NumberField
             v-for="field in section.fields"
             :key="field.name"

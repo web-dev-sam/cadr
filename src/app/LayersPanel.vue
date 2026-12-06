@@ -23,6 +23,7 @@ const emit = defineEmits<{
   setHidden: [id: Id, hidden: boolean]
   reorder: [ids: Id[], target: Id, place: DropPlace]
   act: [action: LayerAction]
+  hover: [id: Id | undefined]
 }>()
 
 const collapsed = shallowRef(new Set<Id>())
@@ -154,6 +155,8 @@ function chooseAction(action: LayerAction) {
         @dragleave="drop = undefined"
         @drop="finishDrop"
         @dragend="endDrag"
+        @pointerenter="emit('hover', row.layer.id)"
+        @pointerleave="emit('hover', undefined)"
         @contextmenu="selectForMenu(row.layer.id)"
       />
     </div>

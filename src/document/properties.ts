@@ -12,11 +12,16 @@ const primitiveNames: Record<Primitive, string> = {
 // Edits add up float error; a micron is far below what a printer resolves.
 const roundToMicron = (value: number) => Math.round(value * 1000) / 1000
 
-export const nameNext = (doc: Doc, base: string) => {
+export const nameNext = (doc: Doc, base: string, first = 1) => {
   const names = new Set(Object.values(doc.nodes).map(layer => layer.name))
-  let number = 1
+  let number = first
   while (names.has(`${base} ${number}`)) number += 1
   return `${base} ${number}`
+}
+
+export const nameCopy = (doc: Doc, name: string) => {
+  const [, base = name, number = '0'] = /^(.*\S) (\d+)$/.exec(name) ?? []
+  return nameNext(doc, base, Number(number) + 1)
 }
 
 const findShape = (doc: Doc, id: Id) => {

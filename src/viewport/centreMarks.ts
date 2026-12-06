@@ -1,8 +1,11 @@
 import {
   BufferGeometry,
+  CanvasTexture,
   Group,
   Line,
   LineDashedMaterial,
+  Points,
+  PointsMaterial,
   Vector2,
   Vector3,
 } from 'three'
@@ -11,6 +14,8 @@ import type { Object3D } from 'three'
 import type { ShapeLayer } from '../document/types'
 
 const cornerSteps = 12
+const dotPixels = 5
+const dotTextureSize = 64
 
 /** A rectangle with rounded corners, closed; a circle when the radius is half of both sides. */
 const listSectionPoints = (halfA: number, halfB: number, radius: number) => {
@@ -85,10 +90,46 @@ export const createCentreMarks = (shape: ShapeLayer) => {
   return loops
 }
 
-export const disposeLines = (object: Object3D) => {
+/** A red dot for a shape's anchor, drawn over everything and the same size at any zoom. */
+export const createAnchorDot = () => {
+  const canvas = document.createElement('canvas')
+  canvas.width = dotTextureSize
+  canvas.height = dotTextureSize
+  const context = canvas.getContext('2d')
+  const middle = dotTextureSize / 2
+  if (context !== null) {
+    context.fillStyle = '#fff'
+    context.beginPath()
+    context.arc(middle, middle, middle - 2, 0, 2 * Math.PI)
+    context.fill()
+  }
+  const dot = new Points(
+    new BufferGeometry().setFromPoints([new Vector3()]),
+    new PointsMaterial({
+      color: 0xef4444,
+      size: dotPixels * window.devicePixelRatio,
+      sizeAttenuation: false,
+      map: new CanvasTexture(canvas),
+      alphaTest: 0.5,
+      depthTest: false,
+    }),
+  )
+  dot.renderOrder = 2
+  dot.visible = false
+  return dot
+}
+
+export const disposeMarks = (object: Object3D) => {
   object.traverse(child => {
-    if (!(child instanceof Line)) return
-    child.geometry.dispose()
-    if (child.material instanceof LineDashedMaterial) child.material.dispose()
+    if (child instanceof Line) {
+      child.geometry.dispose()
+      if (child.material instanceof LineDashedMaterial) child.material.dispose()
+    } else if (child instanceof Points) {
+      child.geometry.dispose()
+      if (child.material instanceof PointsMaterial) {
+        child.material.map?.dispose()
+        child.material.dispose()
+      }
+    }
   })
 }

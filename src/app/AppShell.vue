@@ -3,6 +3,8 @@ import { nextTick, shallowRef, useTemplateRef } from 'vue'
 
 import type { Command } from '../document/commands'
 import type { Id, Primitive, Vec3 } from '../document/types'
+import type { Inspected } from '../viewport/createViewport'
+import InspectBox from './InspectBox.vue'
 import type { LayerAction } from './LayerMenu.vue'
 import LayersPanel from './LayersPanel.vue'
 import StatusLine from './StatusLine.vue'
@@ -53,9 +55,13 @@ const viewport = useViewport({
   onMovePreview: offset => {
     moveOffset.value = offset
   },
+  onInspect: shown => {
+    inspected.value = shown
+  },
 })
 
 const moveOffset = shallowRef<Vec3>()
+const inspected = shallowRef<Inspected>()
 const layerActions: Record<LayerAction, () => void> = {
   group: layers.groupSelection,
   ungroup: layers.ungroupSelection,
@@ -119,6 +125,7 @@ async function followPosition(command: Command | undefined) {
       @set-hidden="layers.setHidden"
       @reorder="layers.reorderLayers"
       @act="action => layerActions[action]()"
+      @hover="viewport.showHovered"
     />
     <div class="relative min-w-0 flex-1">
       <canvas
@@ -145,6 +152,11 @@ async function followPosition(command: Command | undefined) {
           including up and down
         </p>
       </div>
+      <InspectBox
+        v-if="inspected !== undefined"
+        :doc="doc"
+        :inspected="inspected"
+      />
     </div>
     <PropertyPane
       class="w-72 shrink-0"

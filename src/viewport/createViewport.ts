@@ -21,6 +21,7 @@ import type { Doc, Id, Vec3 } from '../document/types'
 import type { MeshBuffers } from '../kernel/api'
 import { startNavigation } from './camera/navigation'
 import { createViewCube } from './camera/viewCube'
+import { startInspection } from './inspection'
 import { createModels, listOtherBounds, measureShown } from './models'
 import { createAxisGuide, createMoveTool } from './moveTool'
 import type { AxisGuide } from './moveTool'
@@ -61,14 +62,20 @@ export type Viewport = {
   cancelMove: () => void
   /** Draws the axis a hovered property field changes; it follows the selection until cleared. */
   showAxis: (guide: AxisGuide | undefined) => void
+  /** Paints the layer whose row the pointer is over in the tree, quieter than a selection. */
+  showHovered: (id: Id | undefined) => void
   dispose: () => void
 }
+
+/** A shape inspected with Alt held, and the cursor over it in canvas pixels. */
+export type Inspected = { id: Id; x: number; y: number }
 
 export type ViewportEvents = {
   onPick: (id: Id | undefined) => void
   onMove: (ids: Id[], offset: Vec3) => void
   /** How far the moving copy is from the layers, undefined while it has no place. */
   onMovePreview: (offset: Vec3 | undefined) => void
+  onInspect: (inspected: Inspected | undefined) => void
 }
 
 const plate = new Plane(new Vector3(0, 0, 1), 0)
@@ -77,7 +84,7 @@ const snapToGrid = (value: number) => Math.round(value / gridStep) * gridStep
 /** A three.js view of the XY build plate, Z up, rendered only when something changed. */
 export const createViewport = (
   canvas: HTMLCanvasElement,
-  { onPick, onMove, onMovePreview }: ViewportEvents,
+  { onPick, onMove, onMovePreview, onInspect }: ViewportEvents,
 ): Viewport => {
   const renderer = new WebGLRenderer({
     canvas,
@@ -146,6 +153,20 @@ export const createViewport = (
     },
     requestRender: () => {
       isStale = true
+    },
+  })
+  let inspectedId: Id | undefined
+  const inspection = startInspection({
+    canvas,
+    pick: navigation.pick,
+    onInspect: (picked, x, y) => {
+      const id = picked === undefined ? undefined : models.findId(picked)
+      if (id !== inspectedId) {
+        inspectedId = id
+        models.showInspected(id)
+        isStale = true
+      }
+      onInspect(id === undefined ? undefined : { id, x, y })
     },
   })
   let width = 1
@@ -238,6 +259,10 @@ export const createViewport = (
       navigation.allowRightDrag(false)
       isStale = true
     },
+    showHovered: id => {
+      models.showHovered(id)
+      isStale = true
+    },
     showAxis: shown => {
       guide = shown
       axisGuide.show(findSelected(), guide)
@@ -246,6 +271,7 @@ export const createViewport = (
     dispose: () => {
       renderer.setAnimationLoop(null)
       navigation.stop()
+      inspection.stop()
       controls.dispose()
       viewCube.dispose()
       moveTool.dispose()

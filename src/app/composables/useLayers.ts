@@ -3,7 +3,7 @@ import type { MaybeRefOrGetter } from 'vue'
 
 import { copyLayers, renewIds } from '../../document/commands'
 import type { Command, DropPlace } from '../../document/commands'
-import { listInTreeOrder } from '../../document/tree'
+import { findParent, listInTreeOrder } from '../../document/tree'
 import type { Doc, Id } from '../../document/types'
 import { useShortcut } from './useShortcut'
 
@@ -73,8 +73,8 @@ export const useLayers = ({ doc, canEdit, run, undo, redo }: LayerOptions) => {
     clipboard.value = { clip, sources: clip.root }
   }
 
-  // A selected group takes the paste inside, unless the clipboard came from it: copying a group and
-  // pasting at once, or pasting twice, puts the copies beside it.
+  // Pastes at the end of the selected group, else of the selected layer's group. A group the
+  // clipboard came from counts as a layer: copying a group and pasting at once puts the copy beside it.
   function pasteClipboard() {
     if (clipboard.value === undefined || !toValue(canEdit)) return
     const { clip, sources } = clipboard.value
@@ -86,9 +86,10 @@ export const useLayers = ({ doc, canEdit, run, undo, redo }: LayerOptions) => {
       target !== undefined &&
       current.nodes[target]?.kind === 'group' &&
       !sources.includes(target)
+    const parent =
+      target === undefined || isIntoGroup ? target : findParent(current, target)
     const pasted = renewIds(clip, () => crypto.randomUUID())
-    const place: DropPlace = isIntoGroup ? 'inside' : 'before'
-    run({ type: 'paste', payload: { clip: pasted, target, place } })
+    run({ type: 'paste', payload: { clip: pasted, parent } })
     const added = pasted.root.filter(id => id in toValue(doc).nodes)
     if (added.length === 0) return
     clipboard.value = { clip, sources: [...sources, ...added] }

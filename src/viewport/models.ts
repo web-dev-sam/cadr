@@ -13,7 +13,7 @@ import type { Object3D } from 'three'
 import { measureHalfExtents } from '../document/tree'
 import type { Doc, Id } from '../document/types'
 import type { MeshBuffers } from '../kernel/api'
-import { createCentreMarks, disposeLines } from './centreMarks'
+import { createAnchorDot, createCentreMarks, disposeMarks } from './centreMarks'
 
 type BuiltGeometry = { buffers: MeshBuffers; geometry: BufferGeometry }
 
@@ -85,9 +85,17 @@ export const createModels = () => {
   const root = new Group()
   // Outside `root`, so picking and measuring never meet the marks.
   const marks = new Group()
+  const loops = new Group()
+  const dot = createAnchorDot()
+  marks.add(loops, dot)
   const material = new MeshStandardMaterial({ color: 0x8aa4c8, roughness: 0.6 })
   const selectedMaterial = new MeshStandardMaterial({
     color: 0x5b8de0,
+    roughness: 0.6,
+  })
+  // Between the plain and selected colours: hovering a layer in the tree points at it, quieter than selecting.
+  const hoveredMaterial = new MeshStandardMaterial({
+    color: 0x8fb3f0,
     roughness: 0.6,
   })
   const objects = new Map<Id, Object3D>()
@@ -96,33 +104,52 @@ export const createModels = () => {
   let doc: Doc = { nodes: {}, root: [] }
   let selection: readonly Id[] = []
   let isSelectionShown = false
+  let inspected: Id | undefined
+  let hovered: Id | undefined
 
+  // Edit mode marks the selection; holding Alt marks the inspected shape in any mode, with its anchor.
   const showCentreMarks = () => {
-    for (const loops of marks.children) disposeLines(loops)
-    marks.clear()
-    for (const id of selection) {
+    for (const shapeLoops of loops.children) disposeMarks(shapeLoops)
+    loops.clear()
+    const marked = new Set(isSelectionShown ? selection : [])
+    if (inspected !== undefined) marked.add(inspected)
+    for (const id of marked) {
       const layer = doc.nodes[id]
       const mesh = objects.get(id)
       if (layer?.kind !== 'shape' || mesh === undefined || !isShown(mesh))
         continue
-      const loops = createCentreMarks(layer)
+      const shapeLoops = createCentreMarks(layer)
       mesh.updateWorldMatrix(true, false)
-      loops.matrixAutoUpdate = false
-      loops.matrix.copy(mesh.matrixWorld)
-      marks.add(loops)
+      shapeLoops.matrixAutoUpdate = false
+      shapeLoops.matrix.copy(mesh.matrixWorld)
+      loops.add(shapeLoops)
     }
+    // The anchor, not the centre: the point the position fields set, which X 0 Y 0 Z 0 puts in the plate centre.
+    const inspectedLayer =
+      inspected === undefined ? undefined : doc.nodes[inspected]
+    const inspectedMesh =
+      inspected === undefined ? undefined : objects.get(inspected)
+    dot.visible =
+      inspectedLayer?.kind === 'shape' &&
+      inspectedMesh !== undefined &&
+      isShown(inspectedMesh)
+    if (inspectedLayer?.kind === 'shape')
+      dot.position.set(...inspectedLayer.anchor)
+  }
+
+  const paintLayer = (id: Id, layerMaterial: MeshStandardMaterial) => {
+    objects.get(id)?.traverse(child => {
+      if (child instanceof Mesh) child.material = layerMaterial
+    })
   }
 
   const paint = () => {
     root.traverse(child => {
       if (child instanceof Mesh) child.material = material
     })
-    marks.visible = isSelectionShown
-    if (!isSelectionShown) return
-    for (const id of selection) {
-      objects.get(id)?.traverse(child => {
-        if (child instanceof Mesh) child.material = selectedMaterial
-      })
+    if (hovered !== undefined) paintLayer(hovered, hoveredMaterial)
+    if (isSelectionShown) {
+      for (const id of selection) paintLayer(id, selectedMaterial)
     }
     showCentreMarks()
   }
@@ -207,13 +234,22 @@ export const createModels = () => {
       isSelectionShown = isShown
       paint()
     },
+    showInspected: (id: Id | undefined) => {
+      inspected = id
+      showCentreMarks()
+    },
+    showHovered: (id: Id | undefined) => {
+      hovered = id
+      paint()
+    },
     find: (id: Id) => objects.get(id),
     findId: (object: Object3D) => ids.get(object),
     dispose: () => {
       for (const { geometry } of geometries.values()) geometry.dispose()
-      disposeLines(marks)
+      disposeMarks(marks)
       material.dispose()
       selectedMaterial.dispose()
+      hoveredMaterial.dispose()
     },
   }
 }

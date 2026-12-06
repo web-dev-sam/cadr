@@ -1,6 +1,7 @@
 import {
   addShape,
   moveShapes,
+  nameCopy,
   nameNext,
   setEdgeRadius,
   setPosition,
@@ -25,10 +26,7 @@ export type Command =
   | { type: 'group'; payload: { ids: Id[]; groupId: Id } }
   | { type: 'ungroup'; payload: { ids: Id[] } }
   | { type: 'reorder'; payload: { ids: Id[]; target: Id; place: DropPlace } }
-  | {
-      type: 'paste'
-      payload: { clip: Doc; target: Id | undefined; place: DropPlace }
-    }
+  | { type: 'paste'; payload: { clip: Doc; parent: Id | undefined } }
 
 /** The given layers minus those inside another of them, in tree order: they go along with it. */
 const listOutermost = (doc: Doc, ids: readonly Id[]): Id[] => {
@@ -79,16 +77,6 @@ const ungroupLayers = (doc: Doc, ids: Id[]) => {
   }
 }
 
-const insertLayers = (doc: Doc, ids: Id[], target: Id, place: DropPlace) => {
-  if (place === 'inside') {
-    listChildren(doc, target).unshift(...ids)
-    return
-  }
-  const siblings = listChildren(doc, findParent(doc, target))
-  const index = siblings.indexOf(target) + (place === 'after' ? 1 : 0)
-  siblings.splice(index, 0, ...ids)
-}
-
 const reorderLayers = (doc: Doc, ids: Id[], target: Id, place: DropPlace) => {
   const moving = listOutermost(doc, ids)
   const targetLayer = doc.nodes[target]
@@ -96,7 +84,13 @@ const reorderLayers = (doc: Doc, ids: Id[], target: Id, place: DropPlace) => {
   if (moving.some(id => listWithin(doc, id).includes(target))) return
   if (place === 'inside' && targetLayer.kind !== 'group') return
   for (const id of moving) removeFromParent(doc, id)
-  insertLayers(doc, moving, target, place)
+  if (place === 'inside') {
+    listChildren(doc, target).unshift(...moving)
+    return
+  }
+  const siblings = listChildren(doc, findParent(doc, target))
+  const index = siblings.indexOf(target) + (place === 'after' ? 1 : 0)
+  siblings.splice(index, 0, ...moving)
 }
 
 /** The layers in `ids` with everything inside them, as a document of their own that later edits leave alone. */
@@ -130,31 +124,16 @@ export const renewIds = (clip: Doc, createId: () => Id): Doc => {
   return { nodes, root: clip.root.map(swap) }
 }
 
-/** Adds the copied layers, the outermost named "… (Copy)", next to `target` or inside it; at the top without one. */
-const pasteLayers = (
-  doc: Doc,
-  clip: Doc,
-  target: Id | undefined,
-  place: DropPlace,
-) => {
+/** Adds the copied layers at the end of `parent`, the top level without one; the outermost are numbered on ("X" becomes "X 1"). */
+const pasteLayers = (doc: Doc, clip: Doc, parent: Id | undefined) => {
   if (Object.keys(clip.nodes).some(id => id in doc.nodes)) return
+  if (parent !== undefined && doc.nodes[parent]?.kind !== 'group') return
   Object.assign(doc.nodes, structuredClone(clip.nodes))
   for (const id of clip.root) {
     const layer = doc.nodes[id]
-    if (layer !== undefined) layer.name = `${layer.name} (Copy)`
+    if (layer !== undefined) layer.name = nameCopy(doc, layer.name)
   }
-  const targetLayer = target === undefined ? undefined : doc.nodes[target]
-  if (target === undefined || targetLayer === undefined) {
-    doc.root.unshift(...clip.root)
-    return
-  }
-  const isGroup = targetLayer.kind === 'group'
-  insertLayers(
-    doc,
-    clip.root,
-    target,
-    place === 'inside' && !isGroup ? 'before' : place,
-  )
+  listChildren(doc, parent).push(...clip.root)
 }
 
 const changeLayer = (doc: Doc, command: Command) => {
@@ -184,8 +163,7 @@ const changeDocument = (doc: Doc, command: Command) => {
   else if (type === 'ungroup') ungroupLayers(doc, payload.ids)
   else if (type === 'reorder')
     reorderLayers(doc, payload.ids, payload.target, payload.place)
-  else if (type === 'paste')
-    pasteLayers(doc, payload.clip, payload.target, payload.place)
+  else if (type === 'paste') pasteLayers(doc, payload.clip, payload.parent)
   else changeLayer(doc, command)
 }
 
