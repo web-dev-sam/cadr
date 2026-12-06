@@ -3,6 +3,7 @@ import { nextTick, shallowRef, useTemplateRef } from 'vue'
 
 import type { Command } from '../document/commands'
 import type { Id, Primitive, Vec3 } from '../document/types'
+import type { LayerAction } from './LayerMenu.vue'
 import LayersPanel from './LayersPanel.vue'
 import StatusLine from './StatusLine.vue'
 import Toolbar from './Toolbar.vue'
@@ -34,7 +35,7 @@ const layers = useLayers({
     redo()
   },
 })
-const { selection } = layers
+const { selection, hasClipboard } = layers
 const { meshes, status } = useKernelMeshes(doc)
 const canvasRef = useTemplateRef<HTMLCanvasElement>('canvas')
 const viewport = useViewport({
@@ -55,6 +56,12 @@ const viewport = useViewport({
 })
 
 const moveOffset = shallowRef<Vec3>()
+const layerActions: Record<LayerAction, () => void> = {
+  group: layers.groupSelection,
+  ungroup: layers.ungroupSelection,
+  copy: layers.copySelection,
+  paste: layers.pasteClipboard,
+}
 
 // A change to the document ends a move in progress first, so the moving copy never goes stale.
 function change(command: Command) {
@@ -106,10 +113,12 @@ async function followPosition(command: Command | undefined) {
       :doc="doc"
       :selection="selection"
       :can-edit="mode !== 'view'"
+      :can-paste="hasClipboard"
       @select="chooseLayer"
       @rename="layers.renameLayer"
       @set-hidden="layers.setHidden"
       @reorder="layers.reorderLayers"
+      @act="action => layerActions[action]()"
     />
     <div class="relative min-w-0 flex-1">
       <canvas

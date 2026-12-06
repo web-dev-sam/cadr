@@ -156,6 +156,7 @@ Day estimates assume focused work. Each milestone: **Goal → Build → Your che
 **Build:**
 - The document model (section 2) in `document/`, changed only through commands; the kernel builds every shape from it. The test scene becomes the first document.
 - Layers panel on the left, a tree like Figma's: clicking a layer focuses it, the same as clicking the shape in the 3D view, and the other way round. Double-click renames, the eye hides, `Delete` deletes, drag reorders or moves a layer into or out of a group. `Cmd+G` groups the layers selected in the tree (Shift-click selects several there), `Cmd+Shift+G` ungroups.
+- `Cmd+C` copies the selected layers as they are now; `Cmd+V` pastes a copy at the same position, the outermost layers named "… (Copy)", above the selected layer, or inside it when it's a group (unless that group is what was copied, or a paste of it, so repeated pastes land beside it). Right-clicking the tree opens a menu with Group, Ungroup, Copy and Paste; view mode only allows Copy.
 - `Shift+2` frames the focused layer. Moving a shape or a group is a command: `Cmd+Z` / `Cmd+Shift+Z` undo and redo it.
 - The document saves itself in the browser and comes back after a reload.
 

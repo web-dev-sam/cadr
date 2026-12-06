@@ -61,6 +61,7 @@
     }
   },
   "verbs": [
+    "act",
     "add",
     "aim",
     "allow",
@@ -157,6 +158,7 @@
     "paint",
     "pan",
     "parse",
+    "paste",
     "pick",
     "place",
     "plan",
@@ -182,6 +184,7 @@
     "remove",
     "rename",
     "render",
+    "renew",
     "reorder",
     "repeat",
     "replace",

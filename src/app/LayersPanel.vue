@@ -4,6 +4,8 @@ import { computed, shallowRef } from 'vue'
 import type { DropPlace } from '../document/commands'
 import { listWithin } from '../document/tree'
 import type { Doc, Id, Layer } from '../document/types'
+import LayerMenu from './LayerMenu.vue'
+import type { LayerAction } from './LayerMenu.vue'
 import LayerRow from './LayerRow.vue'
 
 type Row = { layer: Layer; depth: number; isDimmed: boolean }
@@ -12,6 +14,7 @@ const props = defineProps<{
   doc: Doc
   selection: readonly Id[]
   canEdit: boolean
+  canPaste: boolean
 }>()
 
 const emit = defineEmits<{
@@ -19,12 +22,14 @@ const emit = defineEmits<{
   rename: [id: Id, name: string]
   setHidden: [id: Id, hidden: boolean]
   reorder: [ids: Id[], target: Id, place: DropPlace]
+  act: [action: LayerAction]
 }>()
 
 const collapsed = shallowRef(new Set<Id>())
 const renaming = shallowRef<Id>()
 const dragged = shallowRef<Id[]>([])
 const drop = shallowRef<{ id: Id; place: DropPlace }>()
+const menu = shallowRef<{ x: number; y: number }>()
 
 const rows = computed(() => {
   const list: Row[] = []
@@ -39,6 +44,19 @@ const rows = computed(() => {
   }
   addRows(props.doc.root, 0, false)
   return list
+})
+
+const enabledActions = computed((): Record<LayerAction, boolean> => {
+  const hasSelection = props.selection.length > 0
+  const hasGroup = props.selection.some(
+    id => props.doc.nodes[id]?.kind === 'group',
+  )
+  return {
+    group: props.canEdit && hasSelection,
+    ungroup: props.canEdit && hasGroup,
+    copy: hasSelection,
+    paste: props.canEdit && props.canPaste,
+  }
 })
 
 function toggleCollapsed(id: Id) {
@@ -82,6 +100,20 @@ function endDrag() {
   dragged.value = []
   drop.value = undefined
 }
+
+// A right-click on a row acts on the selection, so an unselected row is selected first.
+function selectForMenu(id: Id) {
+  if (!props.selection.includes(id)) emit('select', id, false)
+}
+
+function openMenu(event: MouseEvent) {
+  menu.value = { x: event.clientX, y: event.clientY }
+}
+
+function chooseAction(action: LayerAction) {
+  menu.value = undefined
+  emit('act', action)
+}
 </script>
 
 <template>
@@ -97,6 +129,7 @@ function endDrag() {
       aria-label="Layers"
       aria-multiselectable="true"
       class="min-h-0 flex-1 overflow-y-auto pb-3"
+      @contextmenu.prevent="openMenu"
     >
       <LayerRow
         v-for="row in rows"
@@ -121,7 +154,16 @@ function endDrag() {
         @dragleave="drop = undefined"
         @drop="finishDrop"
         @dragend="endDrag"
+        @contextmenu="selectForMenu(row.layer.id)"
       />
     </div>
+    <LayerMenu
+      v-if="menu !== undefined"
+      :x="menu.x"
+      :y="menu.y"
+      :enabled="enabledActions"
+      @choose="chooseAction"
+      @close="menu = undefined"
+    />
   </section>
 </template>

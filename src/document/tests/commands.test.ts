@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { applyCommand } from '../commands'
+import { applyCommand, copyLayers, renewIds } from '../commands'
 import type { Command } from '../commands'
 import { readDocument } from '../storage'
 import { createTestDocument } from '../testDocument'
@@ -61,6 +61,58 @@ describe('reorder', () => {
       payload: { ids: ['base'], target: 'peg', place: 'after' },
     })
     expect(doc).toEqual(grouped)
+  })
+})
+
+describe('copy and paste', () => {
+  const createIdCounter = () => {
+    let count = 0
+    return () => `copy-${(count += 1)}`
+  }
+
+  it('pastes the group above the original with fresh ids, only its own name marked', () => {
+    const grouped = runAll(groupSmallParts)
+    const clip = renewIds(copyLayers(grouped, ['base']), createIdCounter())
+    const doc = applyCommand(grouped, {
+      type: 'paste',
+      payload: { clip, target: 'base', place: 'before' },
+    })
+    expect(doc.root).toEqual(['large-box', 'tall-box', 'copy-1', 'base'])
+    expect(doc.nodes['copy-1']).toMatchObject({
+      name: 'Group 1 (Copy)',
+      children: ['copy-2', 'copy-3'],
+    })
+    expect(doc.nodes['copy-3']).toMatchObject({
+      name: 'Peg',
+      anchor: [-75, -35, 12],
+    })
+    expect(doc.nodes.base).toEqual(grouped.nodes.base)
+  })
+
+  it('pastes inside a group, keeping what was copied before later edits', () => {
+    const grouped = runAll(groupSmallParts)
+    const copied = copyLayers(grouped, ['tall-box'])
+    const edited = applyCommand(grouped, {
+      type: 'rename',
+      payload: { id: 'tall-box', name: 'Tower' },
+    })
+    const doc = applyCommand(edited, {
+      type: 'paste',
+      payload: {
+        clip: renewIds(copied, createIdCounter()),
+        target: 'base',
+        place: 'inside',
+      },
+    })
+    expect(doc.nodes.base).toMatchObject({
+      children: ['copy-1', 'small-box', 'peg'],
+    })
+    expect(doc.nodes['copy-1']).toMatchObject({ name: 'Tall box (Copy)' })
+  })
+
+  it('copies each layer once when a group and its child are both selected', () => {
+    const grouped = runAll(groupSmallParts)
+    expect(copyLayers(grouped, ['peg', 'base']).root).toEqual(['base'])
   })
 })
 

@@ -1,9 +1,14 @@
-import { readonly, shallowRef, toValue, watch } from 'vue'
+import { computed, readonly, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
+import { copyLayers, renewIds } from '../../document/commands'
 import type { Command, DropPlace } from '../../document/commands'
+import { listInTreeOrder } from '../../document/tree'
 import type { Doc, Id } from '../../document/types'
 import { useShortcut } from './useShortcut'
+
+/** Copied layers, and the layers that came from them: the originals and every paste so far. */
+type Clipboard = { clip: Doc; sources: readonly Id[] }
 
 type LayerOptions = {
   doc: MaybeRefOrGetter<Doc>
@@ -17,6 +22,7 @@ type LayerOptions = {
 /** The selected layers and the layer commands, from the layers panel and the keyboard. */
 export const useLayers = ({ doc, canEdit, run, undo, redo }: LayerOptions) => {
   const selection = shallowRef<Id[]>([])
+  const clipboard = shallowRef<Clipboard>()
 
   watch(
     () => toValue(doc),
@@ -61,6 +67,34 @@ export const useLayers = ({ doc, canEdit, run, undo, redo }: LayerOptions) => {
     runEdit({ type: 'delete', payload: { ids: selection.value } })
   }
 
+  function copySelection() {
+    if (selection.value.length === 0) return
+    const clip = copyLayers(toValue(doc), selection.value)
+    clipboard.value = { clip, sources: clip.root }
+  }
+
+  // A selected group takes the paste inside, unless the clipboard came from it: copying a group and
+  // pasting at once, or pasting twice, puts the copies beside it.
+  function pasteClipboard() {
+    if (clipboard.value === undefined || !toValue(canEdit)) return
+    const { clip, sources } = clipboard.value
+    const current = toValue(doc)
+    const target = listInTreeOrder(current).find(id =>
+      selection.value.includes(id),
+    )
+    const isIntoGroup =
+      target !== undefined &&
+      current.nodes[target]?.kind === 'group' &&
+      !sources.includes(target)
+    const pasted = renewIds(clip, () => crypto.randomUUID())
+    const place: DropPlace = isIntoGroup ? 'inside' : 'before'
+    run({ type: 'paste', payload: { clip: pasted, target, place } })
+    const added = pasted.root.filter(id => id in toValue(doc).nodes)
+    if (added.length === 0) return
+    clipboard.value = { clip, sources: [...sources, ...added] }
+    selection.value = added
+  }
+
   useShortcut(event => {
     const isCommand = event.metaKey || event.ctrlKey
     const key = event.key.toLowerCase()
@@ -73,10 +107,18 @@ export const useLayers = ({ doc, canEdit, run, undo, redo }: LayerOptions) => {
       redo()
       return true
     }
+    if (isCommand && key === 'c' && selection.value.length > 0) {
+      copySelection()
+      return true
+    }
     if (!toValue(canEdit)) return false
     if (isCommand && key === 'g') {
       if (event.shiftKey) ungroupSelection()
       else groupSelection()
+      return true
+    }
+    if (isCommand && key === 'v') {
+      pasteClipboard()
       return true
     }
     if (!isCommand && (key === 'delete' || key === 'backspace')) {
@@ -88,7 +130,12 @@ export const useLayers = ({ doc, canEdit, run, undo, redo }: LayerOptions) => {
 
   return {
     selection: readonly(selection),
+    hasClipboard: computed(() => clipboard.value !== undefined),
     selectLayer,
+    groupSelection,
+    ungroupSelection,
+    copySelection,
+    pasteClipboard,
     renameLayer: (id: Id, name: string) => {
       runEdit({ type: 'rename', payload: { id, name } })
     },
