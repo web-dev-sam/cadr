@@ -4,15 +4,29 @@ import { computed, useTemplateRef } from 'vue'
 import { useElementSize, useParentElement } from '@vueuse/core'
 
 import { measureBounds } from '../document/tree'
-import type { Doc } from '../document/types'
+import type { Axis, Doc, Primitive, ShapeLayer } from '../document/types'
 import type { Inspected } from '../viewport/createViewport'
 
+type Item = { label: string; colour: string; value: number }
+
 const cursorGap = 14
-const axisRows = [
-  { label: 'X', colour: 'text-axis-x' },
-  { label: 'Y', colour: 'text-axis-y' },
-  { label: 'Z', colour: 'text-axis-z' },
-]
+const axisColours = ['text-axis-x', 'text-axis-y', 'text-axis-z']
+const axisLabels = ['X', 'Y', 'Z']
+const sizeFields: Record<
+  Primitive,
+  { label: string; axis: Axis; share: number }[]
+> = {
+  box: [
+    { label: 'W', axis: 0, share: 1 },
+    { label: 'D', axis: 1, share: 1 },
+    { label: 'H', axis: 2, share: 1 },
+  ],
+  cylinder: [
+    { label: 'R', axis: 0, share: 0.5 },
+    { label: 'H', axis: 2, share: 1 },
+  ],
+  sphere: [{ label: 'R', axis: 0, share: 0.5 }],
+}
 
 const props = defineProps<{ doc: Doc; inspected: Inspected }>()
 
@@ -26,15 +40,13 @@ const { width, height } = useElementSize(boxRef, undefined, {
 const layer = computed(() => props.doc.nodes[props.inspected.id])
 const sections = computed(() => {
   const anchor = measureBounds(props.doc, [props.inspected.id])?.anchor
-  const rotation =
-    layer.value?.kind === 'shape' ? layer.value.rotation : undefined
+  const shape = layer.value?.kind === 'shape' ? layer.value : undefined
   return [
-    { title: 'Position', values: anchor, unit: '' },
-    { title: 'Rotation', values: rotation, unit: '°' },
-  ].flatMap(({ values, ...section }) =>
-    values === undefined
-      ? []
-      : [{ ...section, values: values.map(value => Number(value.toFixed(2))) }],
+    { title: 'Position', items: anchor && listAxes(anchor), unit: '' },
+    { title: 'Size', items: shape && listSizes(shape), unit: '' },
+    { title: 'Rotation', items: shape && listAxes(shape.rotation), unit: '°' },
+  ].flatMap(({ items, ...section }) =>
+    items === undefined ? [] : [{ ...section, items }],
   )
 })
 // Above and to the right of the cursor; flipped when that would leave the view.
@@ -47,6 +59,23 @@ const placement = computed(() => {
     top: `${above < 0 ? y + cursorGap : above}px`,
   }
 })
+
+function listAxes(values: readonly number[]): Item[] {
+  return values.map((value, axis) => ({
+    label: axisLabels[axis] ?? '',
+    colour: axisColours[axis] ?? '',
+    value: Number(value.toFixed(2)),
+  }))
+}
+
+// The same sizes the property pane shows: a round shape's radius, not its diameter.
+function listSizes({ primitive, size }: ShapeLayer): Item[] {
+  return sizeFields[primitive].map(({ label, axis, share }) => ({
+    label,
+    colour: 'text-muted-foreground',
+    value: Number((size[axis] * share).toFixed(2)),
+  }))
+}
 </script>
 
 <template>
@@ -54,7 +83,7 @@ const placement = computed(() => {
     v-if="layer !== undefined"
     ref="box"
     role="status"
-    :aria-label="`${layer.name} position and rotation`"
+    :aria-label="`${layer.name} position, size and rotation`"
     class="pointer-events-none absolute rounded-md border border-border bg-background/90 px-2.5 py-1.5 text-xs shadow-md backdrop-blur"
     :style="placement"
   >
@@ -63,16 +92,14 @@ const placement = computed(() => {
       class="grid grid-cols-[auto_repeat(3,minmax(3.5rem,auto))] gap-x-2 gap-y-0.5"
     >
       <template v-for="section in sections" :key="section.title">
-        <dt class="text-muted-foreground">{{ section.title }}</dt>
+        <dt class="col-start-1 text-muted-foreground">{{ section.title }}</dt>
         <dd
-          v-for="(value, axis) in section.values"
-          :key="axis"
+          v-for="item in section.items"
+          :key="item.label"
           class="text-foreground tabular-nums"
         >
-          <span :class="axisRows[axis]?.colour">{{
-            axisRows[axis]?.label
-          }}</span>
-          {{ value }}{{ section.unit }}
+          <span :class="item.colour">{{ item.label }}</span>
+          {{ item.value }}{{ section.unit }}
         </dd>
       </template>
     </dl>
