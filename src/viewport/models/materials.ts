@@ -1,7 +1,5 @@
 import { MeshStandardMaterial } from 'three'
 
-import type { Role } from '../../document/types'
-
 export type Look = 'plain' | 'selected' | 'hovered'
 
 const colours: Record<Look, number> = {
@@ -22,9 +20,8 @@ const holeOpacities: Record<Look, number> = {
   hovered: 0.35,
 }
 
-const createMaterial = (role: Role, look: Look) => {
+const createMaterial = (isHole: boolean, look: Look) => {
   const [factor, units] = depthNudges[look]
-  const isHole = role === 'hole'
   return new MeshStandardMaterial({
     color: isHole && look === 'plain' ? plainHoleColour : colours[look],
     roughness: 0.6,
@@ -38,23 +35,20 @@ const createMaterial = (role: Role, look: Look) => {
   })
 }
 
-const createLooks = (role: Role): Record<Look, MeshStandardMaterial> => ({
-  plain: createMaterial(role, 'plain'),
-  selected: createMaterial(role, 'selected'),
-  hovered: createMaterial(role, 'hovered'),
+const createLooks = (isHole: boolean): Record<Look, MeshStandardMaterial> => ({
+  plain: createMaterial(isHole, 'plain'),
+  selected: createMaterial(isHole, 'selected'),
+  hovered: createMaterial(isHole, 'hovered'),
 })
 
 export const createMaterials = () => {
-  const byRole: Record<Role, Record<Look, MeshStandardMaterial>> = {
-    solid: createLooks('solid'),
-    hole: createLooks('hole'),
-  }
+  const solid = createLooks(false)
+  const hole = createLooks(true)
   return {
-    find: (role: Role, look: Look) => byRole[role][look],
+    find: (isHole: boolean, look: Look) => (isHole ? hole : solid)[look],
     dispose: () => {
-      for (const materials of Object.values(byRole)) {
-        for (const material of Object.values(materials)) material.dispose()
-      }
+      for (const material of [solid, hole].flatMap(Object.values))
+        material.dispose()
     },
   }
 }

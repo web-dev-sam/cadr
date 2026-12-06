@@ -45,7 +45,7 @@ const readLayer = (value: unknown): Layer | undefined => {
     return undefined
   const { rotation = [0, 0, 0], edgeRadius = 0, role = 'solid' } = value
   if (!isVec3(rotation) || typeof edgeRadius !== 'number') return undefined
-  if (role !== 'solid' && role !== 'hole') return undefined
+  if (role !== 'solid' && role !== 'hole' && role !== 'clip') return undefined
   const anchor = readAnchor(value, { primitive, size, rotation, edgeRadius })
   if (anchor === undefined) return undefined
   return {

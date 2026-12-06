@@ -5,9 +5,15 @@ import initOpenCascade from 'replicad-opencascadejs'
 import wasmUrl from 'replicad-opencascadejs/wasm?url'
 
 import type { Axis, Vec3 } from '../document/types'
-import type { Cut, KernelApi, MeshBuffers, ShapeGeometry } from './api'
+import type {
+  KernelApi,
+  MeshBuffers,
+  MeshRequest,
+  ShapeGeometry,
+  Tool,
+} from './api'
 
-// A hole grows this much every way, so a face flush with a solid's leaves no paper-thin skin.
+// Holes and clips grow this much every way, so a face flush with a solid's leaves no paper-thin skin.
 const overshoot = 0.01
 const worldAxes: [Vec3, Vec3, Vec3] = [
   [1, 0, 0],
@@ -26,6 +32,12 @@ const convertShape = (shape: Shape3D): MeshBuffers => {
     triangles: new Uint32Array(mesh.triangles),
   }
 }
+
+const createEmptyMesh = (): MeshBuffers => ({
+  vertices: new Float32Array(),
+  normals: new Float32Array(),
+  triangles: new Uint32Array(),
+})
 
 const buildSolid = ({ primitive, size: [x, y, z] }: ShapeGeometry): Shape3D => {
   if (primitive === 'sphere') return makeSphere(x / 2)
@@ -63,42 +75,73 @@ const turnShape = (
   }, shape)
 
 // Three.js turns about X, then Y, then Z of the shape itself: about the world's Z, Y, X in that order.
-const placeHole = ({ hole, holeRotation, solidRotation, offset }: Cut) => {
-  const [width, depth, height] = hole.size
+const placeTool = (
+  { geometry, rotation, offset }: Tool,
+  solidRotation: Vec3,
+) => {
+  const [width, depth, height] = geometry.size
   const grown: Vec3 = [
     width + 2 * overshoot,
     depth + 2 * overshoot,
     height + 2 * overshoot,
   ]
   const tool = turnShape(
-    buildShape({ ...hole, size: grown }),
-    holeRotation,
+    buildShape({ ...geometry, size: grown }),
+    rotation,
     [2, 1, 0],
     1,
   )
   return turnShape(tool.translate(offset), solidRotation, [0, 1, 2], -1)
 }
 
-const cutHoles = (solid: Shape3D, cuts: Cut[]) =>
-  cuts.reduce((shape, cut) => {
-    const tool = placeHole(cut)
-    try {
-      const result = shape.cut(tool)
-      shape.delete()
-      return result
-    } catch {
-      return shape
-    } finally {
-      tool.delete()
-    }
-  }, solid)
+/** `change(shape, tool)`, freeing both; a step OpenCascade refuses leaves the shape as it was. */
+const applyTool = (
+  shape: Shape3D,
+  tool: Shape3D,
+  change: (shape: Shape3D, tool: Shape3D) => Shape3D,
+) => {
+  try {
+    const result = change(shape, tool)
+    shape.delete()
+    return result
+  } catch {
+    return shape
+  } finally {
+    tool.delete()
+  }
+}
+
+const mergeTools = ([first, ...rest]: Shape3D[]) =>
+  first === undefined
+    ? undefined
+    : rest.reduce(
+        (region, tool) =>
+          applyTool(region, tool, (shape, other) => shape.fuse(other)),
+        first,
+      )
+
+const buildMesh = ({ geometry, rotation, holes, clips }: MeshRequest) => {
+  if (clips.some(level => level.length === 0)) return createEmptyMesh()
+  const cut = holes.reduce(
+    (solid, hole) =>
+      applyTool(solid, placeTool(hole, rotation), (shape, tool) =>
+        shape.cut(tool),
+      ),
+    buildShape(geometry),
+  )
+  const clipped = clips.reduce((solid, level) => {
+    const region = mergeTools(level.map(clip => placeTool(clip, rotation)))
+    return region === undefined
+      ? solid
+      : applyTool(solid, region, (shape, tool) => shape.intersect(tool))
+  }, cut)
+  return convertShape(clipped)
+}
 
 const api: KernelApi = {
   load: () => loading,
   buildShapes: requests => {
-    const meshes = requests.map(({ geometry, cuts }) =>
-      convertShape(cutHoles(buildShape(geometry), cuts)),
-    )
+    const meshes = requests.map(buildMesh)
     return transfer(
       meshes,
       meshes.flatMap(mesh => [

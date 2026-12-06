@@ -11,15 +11,15 @@ export type ShapeGeometry = Pick<
   'primitive' | 'size' | 'edgeRadius'
 >
 
-/** A hole cutting a solid: how each is turned, and the hole's centre from the solid's along the world axes. */
-export type Cut = {
-  hole: ShapeGeometry
-  holeRotation: Vec3
-  solidRotation: Vec3
-  offset: Vec3
-}
+/** A hole or clip placed for a solid: how it is turned, and its centre from the solid's along the world axes. */
+export type Tool = { geometry: ShapeGeometry; rotation: Vec3; offset: Vec3 }
 
-export type MeshRequest = { geometry: ShapeGeometry; cuts: Cut[] }
+export type MeshRequest = {
+  geometry: ShapeGeometry
+  rotation: Vec3
+  holes: Tool[]
+  clips: Tool[][]
+}
 
 export type KernelApi = {
   load: () => Promise<void>

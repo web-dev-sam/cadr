@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronRight,
   Circle,
+  Crop,
   Cylinder,
   Eye,
   EyeOff,
@@ -48,8 +49,8 @@ const nameInputRef = useTemplateRef<HTMLInputElement>('nameInput')
 const icon = computed(() =>
   props.layer.kind === 'group' ? Group : shapeIcons[props.layer.primitive],
 )
-const isHole = computed(
-  () => props.layer.kind === 'shape' && props.layer.role === 'hole',
+const role = computed(() =>
+  props.layer.kind === 'shape' ? props.layer.role : undefined,
 )
 const rowClass = computed(() => [
   props.isSelected ? 'bg-foreground/10' : 'hover:bg-foreground/5',
@@ -98,7 +99,7 @@ function finishRenaming() {
     <component
       :is="icon"
       class="size-3.5 shrink-0 text-muted-foreground"
-      :class="isHole ? '[stroke-dasharray:2_2]' : ''"
+      :class="role === 'hole' ? '[stroke-dasharray:2_2]' : ''"
     />
     <input
       v-if="isRenaming"
@@ -122,8 +123,16 @@ function finishRenaming() {
       class="min-w-0 flex-1 truncate px-1"
       :class="isDimmed ? 'text-muted-foreground' : 'text-foreground'"
     >
-      {{ layer.name }}<span v-if="isHole" class="sr-only">, hole</span>
+      {{ layer.name
+      }}<span v-if="role !== undefined && role !== 'solid'" class="sr-only"
+        >, {{ role }}</span
+      >
     </span>
+    <Crop
+      v-if="role === 'clip'"
+      class="size-3 shrink-0 text-muted-foreground"
+      aria-hidden="true"
+    />
     <button
       type="button"
       class="grid size-6 shrink-0 place-items-center rounded text-muted-foreground hover:text-foreground"

@@ -10,7 +10,7 @@ import {
 import type { Object3D } from 'three'
 
 import { measureHalfExtents } from '../../document/tree'
-import type { Doc, Id, Role } from '../../document/types'
+import type { Doc, Id } from '../../document/types'
 import type { MeshBuffers } from '../../kernel/api'
 import { createAnchorDot, createCentreMarks, disposeMarks } from './centreMarks'
 import { createMaterials } from './materials'
@@ -130,16 +130,16 @@ export const createModels = () => {
       dot.position.set(...inspectedLayer.anchor)
   }
 
-  const findRole = (object: Object3D): Role => {
+  const isHole = (object: Object3D) => {
     const id = ids.get(object)
     const layer = id === undefined ? undefined : doc.nodes[id]
-    return layer?.kind === 'shape' ? layer.role : 'solid'
+    return layer?.kind === 'shape' && layer.role === 'hole'
   }
 
   const paintLayer = (object: Object3D | undefined, look: Look) => {
     object?.traverse(child => {
       if (child instanceof Mesh)
-        child.material = materials.find(findRole(child), look)
+        child.material = materials.find(isHole(child), look)
     })
   }
 
@@ -163,7 +163,7 @@ export const createModels = () => {
       existing.geometry = geometry
       return existing
     }
-    return new Mesh(geometry, materials.find('solid', 'plain'))
+    return new Mesh(geometry, materials.find(false, 'plain'))
   }
 
   const addChildren = (
@@ -178,8 +178,8 @@ export const createModels = () => {
       if (layer === undefined || object === undefined) continue
       object.visible = !layer.hidden
       if (layer.kind === 'shape') {
-        object.visible &&= layer.role === 'solid' || isEditing
-        object.castShadow = layer.role === 'solid'
+        object.visible &&= layer.role !== 'hole' || isEditing
+        object.castShadow = layer.role !== 'hole'
         const [x, y, z] = layer.anchor
         const half = measureHalfExtents(layer)
         object.position.set(x, y, z + half[2])

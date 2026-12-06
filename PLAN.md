@@ -69,8 +69,9 @@ src/
 
 ### Document model (`src/document/types.ts`; M2 has shapes without rotation, edge radius and role)
 
-No faces, edges or sketches: a model is shapes in a layer tree. A shape is solid or a hole; a hole cuts
-the solids of its own group, nested groups included, and at the top level it cuts everything.
+No faces, edges or sketches: a model is shapes in a layer tree. A shape is solid, a hole or a clip. A hole
+cuts away what of its group's solids is inside it, a clip (itself solid) what is outside it; both reach
+nested groups, and at the top level they act on everything.
 
 ```ts
 type Id = string
@@ -89,15 +90,15 @@ type Layer =
       anchor: Vec3               // mm, the middle of the bottom of the box around the shape as turned: x0 y0 z0 stands it in the plate centre
       rotation: Vec3             // degrees around X, Y, Z
       edgeRadius: number         // mm, rounds every edge of the shape
-      role: 'solid' | 'hole'
+      role: 'solid' | 'hole' | 'clip'
     }
   | { id: Id; kind: 'group'; name: string; hidden: boolean; children: Id[] }
 ```
 
 The kernel builds each shape (primitive, edge radius) centred on the origin and
 the viewport places it; from M4 it cuts each solid by the holes of its group, and of the groups around it, that
-reach into it, so every shape keeps its own mesh (D15). Moving a group moves its children; groups carry no
-transform of their own.
+reach into it, and from M4.1 trims it to their clips, so every shape keeps its own mesh (D15, D16). Moving a
+group moves its children; groups carry no transform of their own.
 
 ---
 
@@ -202,6 +203,17 @@ Day estimates assume focused work. Each milestone: **Goal → Build → Your che
 **Exit criteria:** done first try; the cut always matches what the tree shows.
 **Decision point:** if re-cutting while dragging is too slow, the faint copy previews the move and the cut happens on release (how Move already works).
 
+### M4.1: Clip
+**Goal:** keep only what lies inside a shape, such as a dome.
+**Build:**
+- The switch becomes Solid / Hole / Clip. A clip is printed like a solid, and the other solids of its group, nested groups included, keep only what is inside it; a solid entirely outside disappears. Clips of one group keep what is inside any of them; a clip in an outer group trims on top of an inner one. Clips do not trim each other within one group, and a hidden clip trims nothing (D16).
+- Holes still cut everything they reach, clips included. The layers panel marks a clip with a crop icon.
+
+**Your check:**
+1. In your dome model, put the big sphere in the same group as the parts that stick out, and make it Clip: everything outside the sphere is gone, the sphere stays.
+2. Move a part that sticks out: the trim follows; undo brings back the old position.
+3. Hide the sphere: the parts come back whole.
+
 ### M5: Print: bed, export, a real print (3–4 days)
 **Goal:** it goes from screen to printer.
 **Build:** printer profile (bed size, nozzle); bed outline on the plate; shapes outside the bed marked red; STL and 3MF export of the plate; the RPi 4 case bottom, built from boxes, cylinders and holes, as the first template.
@@ -265,6 +277,7 @@ Only reopened with new evidence (see rule 4).
 | D13 | Document model, undo and browser save come first (M2) | Edits made before the document exists are lost on reload | 2026-12-06 |
 | D14 | A shape's position is the middle of the bottom of the box around it as turned (Tinkercad-style); sizes and turns keep that point | X 0 Y 0 always centres a shape and nothing goes below the plate; a position set before turning put a disc's middle 0.5 mm off where it was typed | 2026-12-06 |
 | D15 | Each solid is cut on its own by the holes that reach it, not fused with its group first; a group of only holes acts as one hole; hidden holes do not cut | Same look as fuse-then-cut while every shape stays its own mesh to click, hover and move, and a moved solid rebuilds alone; grouping holes to tidy the tree must not stop them cutting; the cut always matches what is drawn | 2026-12-06 |
+| D16 | A third role, Clip: printed like a solid, and trims the other solids of its group to its inside; clips of one group join, outer groups' clips add up | You asked to keep only what is on a dome; the dome must stay part of the print. Figma's mask hides its own shape, so the name is Clip | 2026-12-06 |
 
 ---
 
