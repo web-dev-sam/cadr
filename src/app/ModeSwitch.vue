@@ -46,7 +46,7 @@ const emit = defineEmits<{ choose: [mode: 'view' | 'edit']; move: [] }>()
       "
       :aria-pressed="mode === 'move'"
       :disabled="!canMove"
-      :title="canMove ? undefined : 'Click a shape first'"
+      :title="canMove ? undefined : 'Select a layer first'"
       @click="emit('move')"
     >
       Move <kbd class="ml-1 text-muted-foreground">M</kbd>

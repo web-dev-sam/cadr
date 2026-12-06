@@ -46,7 +46,8 @@ src/
 
 1. three.js objects, kernel results and other large buffers never become deeply reactive: plain
    variables inside a composable, or `shallowRef`/`markRaw`.
-2. Every document change is a command (`{ type, payload }`) once `document/` exists (M3).
+2. Every document change is a command (`{ type, payload }`, `src/document/commands.ts`) run through
+   the history, so it can be undone.
 3. Props down, events up, typed (`defineProps<…>()`, `defineEmits<…>()`); `v-model` only for a real
    two-way contract. A prop relayed through more than one component means the state sits at the wrong
    owner.

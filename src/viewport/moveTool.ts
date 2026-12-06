@@ -1,15 +1,16 @@
 import {
-  Box3,
-  CylinderGeometry,
+  BufferGeometry,
   Group,
+  Line,
+  LineBasicMaterial,
   Mesh,
-  MeshBasicMaterial,
   MeshStandardMaterial,
   Sphere,
-  Vector2,
+  Vector3,
 } from 'three'
-import type { Object3D, PerspectiveCamera } from 'three'
+import type { Box3, Object3D, PerspectiveCamera, Vector2 } from 'three'
 
+import { measureShown } from './models'
 import { planMove, planPlaneMove } from './placement'
 
 type MoveSetup = {
@@ -19,40 +20,42 @@ type MoveSetup = {
 }
 
 type Move = {
-  shape: Mesh
+  targets: readonly Object3D[]
   bounds: Box3
-  ghost: Mesh
+  ghost: Group
   axes: Group
 }
 
 const axisColors = [0xe5484d, 0x30a46c, 0x0090ff]
 const idleOpacity = 0.3
 
+const worldAxes = [
+  new Vector3(1, 0, 0),
+  new Vector3(0, 1, 0),
+  new Vector3(0, 0, 1),
+]
+
+// WebGL draws lines one pixel wide, whatever the zoom.
 const createAxes = (bounds: Box3) => {
   const sphere = bounds.getBoundingSphere(new Sphere())
-  const geometry = new CylinderGeometry(
-    sphere.radius * 0.012,
-    sphere.radius * 0.012,
-    sphere.radius * 8,
-    8,
-  )
+  const reach = sphere.radius * 4
   const axes = new Group()
   axes.position.copy(sphere.center)
   axisColors.forEach((color, index) => {
-    const line = new Mesh(
-      geometry,
-      new MeshBasicMaterial({
+    const direction = worldAxes[index] ?? new Vector3()
+    const line = new Line(
+      new BufferGeometry().setFromPoints([
+        direction.clone().multiplyScalar(-reach),
+        direction.clone().multiplyScalar(reach),
+      ]),
+      new LineBasicMaterial({
         color,
         transparent: true,
         opacity: idleOpacity,
         depthTest: false,
       }),
     )
-    // CylinderGeometry runs along Y.
-    if (index === 0) line.rotation.z = Math.PI / 2
-    if (index === 2) line.rotation.x = Math.PI / 2
     line.renderOrder = 1
-    // The vertical axis shows only while Shift is held.
     line.visible = index !== 2
     axes.add(line)
   })
@@ -61,13 +64,13 @@ const createAxes = (bounds: Box3) => {
 
 const disposeAxes = (axes: Group) => {
   for (const line of axes.children) {
-    if (!(line instanceof Mesh)) continue
+    if (!(line instanceof Line)) continue
     line.geometry.dispose()
-    if (line.material instanceof MeshBasicMaterial) line.material.dispose()
+    if (line.material instanceof LineBasicMaterial) line.material.dispose()
   }
 }
 
-/** Moves one shape along a world axis: a faint copy follows the cursor until a click places it. */
+/** Moves layers along the plate or a world axis: a faint copy follows the cursor until a click places it. */
 export const createMoveTool = ({ parent, camera, grid }: MoveSetup) => {
   const ghostMaterial = new MeshStandardMaterial({
     color: 0x5b8de0,
@@ -84,17 +87,33 @@ export const createMoveTool = ({ parent, camera, grid }: MoveSetup) => {
     move = undefined
   }
 
+  const createGhost = (targets: readonly Object3D[]) => {
+    const ghost = new Group()
+    for (const target of targets) {
+      const copy = target.clone()
+      copy.traverse(child => {
+        if (!(child instanceof Mesh)) return
+        child.material = ghostMaterial
+        child.castShadow = false
+      })
+      ghost.add(copy)
+    }
+    ghost.visible = false
+    return ghost
+  }
+
   return {
     isMoving: () => move !== undefined,
-    start: (shape: Mesh) => {
+    /** False when nothing of `targets` is drawn, so there is nothing to move. */
+    start: (targets: readonly Object3D[]) => {
       finish()
-      const bounds = new Box3().setFromObject(shape)
-      const ghost = new Mesh(shape.geometry, ghostMaterial)
-      ghost.position.copy(shape.position)
-      ghost.visible = false
+      const bounds = measureShown(targets)
+      if (bounds.isEmpty()) return false
+      const ghost = createGhost(targets)
       const axes = createAxes(bounds)
       parent.add(ghost, axes)
-      move = { shape, bounds, ghost, axes }
+      move = { targets, bounds, ghost, axes }
+      return true
     },
     follow: (cursor: Vector2, viewSize: Vector2, isPlanar: boolean) => {
       if (move === undefined) return
@@ -102,20 +121,20 @@ export const createMoveTool = ({ parent, camera, grid }: MoveSetup) => {
       const plan = isPlanar ? planPlaneMove(request) : planMove(request)
       move.axes.children.forEach((line, index) => {
         line.visible = !isPlanar || index !== 2
-        if (line instanceof Mesh && line.material instanceof MeshBasicMaterial)
+        if (line instanceof Line && line.material instanceof LineBasicMaterial)
           line.material.opacity = plan?.axes.includes(index) ? 1 : idleOpacity
       })
       move.ghost.visible = plan !== undefined
-      if (plan !== undefined)
-        move.ghost.position.copy(move.shape.position).add(plan.offset)
+      if (plan !== undefined) move.ghost.position.copy(plan.offset)
     },
-    /** Puts the shape where its copy is and returns it; a click before any cursor move keeps it in place. */
+    /** Puts the layers where their copy is; a click before any cursor move leaves them in place. */
     place: () => {
       if (move === undefined) return undefined
-      const { shape, ghost } = move
-      if (ghost.visible) shape.position.copy(ghost.position)
+      const { targets, ghost } = move
+      const offset = ghost.visible ? ghost.position.clone() : new Vector3()
+      for (const target of targets) target.position.add(offset)
       finish()
-      return shape
+      return { targets, offset }
     },
     cancel: finish,
     dispose: () => {

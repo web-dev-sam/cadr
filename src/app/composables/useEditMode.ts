@@ -1,6 +1,8 @@
-import { computed, readonly, shallowRef } from 'vue'
+import { computed, shallowRef } from 'vue'
 
-import { onKeyStroke, useLocalStorage } from '@vueuse/core'
+import { useLocalStorage } from '@vueuse/core'
+
+import { useShortcut } from './useShortcut'
 
 export type Mode = 'view' | 'edit' | 'move'
 
@@ -18,7 +20,6 @@ export const useEditMode = ({
 }: EditActions) => {
   const savedMode = useLocalStorage<string>('cadr.mode', 'view')
   const isMoving = shallowRef(false)
-  const hasFocusedShape = shallowRef(false)
   const mode = computed<Mode>(() => {
     if (isMoving.value) return 'move'
     return savedMode.value === 'edit' ? 'edit' : 'view'
@@ -46,21 +47,20 @@ export const useEditMode = ({
     escape: stepBack,
   }
 
-  onKeyStroke(event => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return
+  useShortcut(event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return false
     const action = keyActions[event.key.toLowerCase()]
-    if (action === undefined) return
-    event.preventDefault()
-    action()
+    action?.()
+    return action !== undefined
   })
 
   return {
     mode,
-    hasFocusedShape: readonly(hasFocusedShape),
     chooseMode,
     startMoving,
-    recordFocus: (isShape: boolean) => {
-      hasFocusedShape.value = isShape
+    /** Ends a move without placing it, before the document changes under it. */
+    stopMoving: () => {
+      if (isMoving.value) chooseMode('edit')
     },
     recordPlace: () => {
       isMoving.value = false

@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 
-/* `dark:` keeps Tailwind's default, `prefers-color-scheme: dark`: the theme follows the system. */
+/* `dark:` follows the system theme; hover ignores the `hover: none` some Linux setups report for a mouse. */
+@custom-variant hover (&:hover);
 
 @theme inline {
   --color-background: var(--background);

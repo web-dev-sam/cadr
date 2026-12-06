@@ -67,7 +67,7 @@ src/
   print/        printer profiles, bed check, 3MF/STL export (no Vue)
 ```
 
-### Document model (first draft, lands in M2)
+### Document model (`src/document/types.ts`; M2 has shapes without rotation, edge radius and role)
 
 No faces, edges or sketches: a model is shapes in a layer tree. A shape is solid or a hole; a hole cuts
 the solids of its own group, nested groups included, and at the top level it cuts everything.
@@ -77,11 +77,11 @@ type Id = string
 type Vec3 = [number, number, number]
 
 interface Doc {
-  nodes: Record<Id, Node>
+  nodes: Record<Id, Layer>
   root: Id[]                     // top-level layers, in the order the tree shows them
 }
 
-type Node =
+type Layer =
   | {
       id: Id; kind: 'shape'; name: string; hidden: boolean
       primitive: 'box' | 'cylinder' | 'sphere'
@@ -94,8 +94,9 @@ type Node =
   | { id: Id; kind: 'group'; name: string; hidden: boolean; children: Id[] }
 ```
 
-The kernel builds each shape (primitive, edge radius, rotation, position), then per group fuses the
-solids and cuts the holes. Moving a group moves its children; groups carry no transform of their own.
+The kernel builds each shape (primitive, edge radius, rotation) with its box corner at the origin and
+the viewport places it; from M4 it also fuses each group's solids and cuts its holes. Moving a group
+moves its children; groups carry no transform of their own.
 
 ---
 

@@ -4,7 +4,7 @@ import type { Shape3D } from 'replicad'
 import initOpenCascade from 'replicad-opencascadejs'
 import wasmUrl from 'replicad-opencascadejs/wasm?url'
 
-import type { KernelApi, MeshBuffers } from './api'
+import type { KernelApi, MeshBuffers, ShapeGeometry } from './api'
 
 const loading = initOpenCascade({ locateFile: () => wasmUrl }).then(setOC)
 
@@ -18,21 +18,21 @@ const convertShape = (shape: Shape3D): MeshBuffers => {
   }
 }
 
-/** Three boxes of different sizes and a 2 mm peg on the smallest, its own shape so it can be focused. */
-const buildTestShapes = (): Shape3D[] => [
-  makeBaseBox(80, 60, 30),
-  makeBaseBox(30, 30, 70).translate([90, 20, 0]),
-  makeBaseBox(40, 25, 12).translate([-75, -35, 0]),
-  makeCylinder(1, 2, [-75, -35, 12]),
-]
+/** The solid with the corner of its box at the origin. */
+const buildSolid = ({ primitive, size: [x, y, z] }: ShapeGeometry) =>
+  primitive === 'box'
+    ? makeBaseBox(x, y, z).translate([x / 2, y / 2, 0])
+    : makeCylinder(x / 2, z, [x / 2, y / 2, 0])
 
 const api: KernelApi = {
   load: () => loading,
-  buildTestScene: () => {
-    const meshes = buildTestShapes().map(convertShape)
+  buildShapes: shapes => {
+    const meshes = Object.fromEntries(
+      shapes.map(shape => [shape.id, convertShape(buildSolid(shape))]),
+    )
     return transfer(
       meshes,
-      meshes.flatMap(mesh => [
+      Object.values(meshes).flatMap(mesh => [
         mesh.vertices.buffer,
         mesh.normals.buffer,
         mesh.triangles.buffer,

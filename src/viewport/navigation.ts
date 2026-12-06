@@ -1,6 +1,5 @@
 import CameraControls from 'camera-controls'
 import {
-  Box3,
   MathUtils,
   Quaternion,
   Raycaster,
@@ -11,6 +10,7 @@ import {
 } from 'three'
 import type { Object3D, PerspectiveCamera } from 'three'
 
+import { isShown, measureShown } from './models'
 import type { ViewCube } from './viewCube'
 
 /** A tool that, while active, takes clicks and hovers away from focusing. */
@@ -27,14 +27,14 @@ type NavigationSetup = {
   models: Object3D
   viewCube: ViewCube
   tool: PointerTool
-  onFocus: (focused: Object3D) => void
+  onPick: (picked: Object3D | undefined) => void
   requestRender: () => void
 }
 
 export type Navigation = {
-  focus: (target: Object3D) => void
-  /** Focuses `target` without framing it: the camera slides along, keeping its angle and distance. */
-  follow: (target: Object3D) => void
+  focus: (targets: readonly Object3D[]) => void
+  /** Focuses `targets` without framing them: the camera slides along, keeping its angle and distance. */
+  follow: (targets: readonly Object3D[]) => void
   orbitBy: (azimuth: number, polar: number) => void
   zoomBy: (factor: number) => void
   /** Right-drag orbits like left-drag, for tools whose left click does something else. */
@@ -50,8 +50,8 @@ const closestFit = 0.6
 const farthestFit = 2
 const poleGap = 0.001
 
-const measureSphere = (target: Object3D) =>
-  new Box3().setFromObject(target).getBoundingSphere(new Sphere())
+const measureSphere = (targets: readonly Object3D[]) =>
+  measureShown(targets).getBoundingSphere(new Sphere())
 
 /**
  * Keeps the camera on the focused shape: left-drag orbits around its centre, the wheel moves towards
@@ -64,7 +64,7 @@ export const startNavigation = ({
   models,
   viewCube,
   tool,
-  onFocus,
+  onPick,
   requestRender,
 }: NavigationSetup): Navigation => {
   const { ACTION } = CameraControls
@@ -94,16 +94,18 @@ export const startNavigation = ({
       ),
       camera,
     )
-    return raycaster.intersectObjects(models.children, false)[0]?.object
+    return raycaster
+      .intersectObject(models, true)
+      .find(hit => isShown(hit.object))?.object
   }
   const readEndDistance = () =>
     controls
       .getPosition(new Vector3(), true)
       .distanceTo(controls.getTarget(new Vector3(), true))
 
-  const setLimitsFor = (target: Object3D) => {
-    const sphere = measureSphere(target)
-    const scene = measureSphere(models)
+  const setLimitsFor = (targets: readonly Object3D[]) => {
+    const sphere = measureSphere(targets)
+    const scene = measureSphere([models])
     if (sphere.isEmpty() || scene.isEmpty()) return undefined
     controls.minDistance =
       controls.getDistanceToFitSphere(sphere.radius) * closestFit
@@ -112,20 +114,17 @@ export const startNavigation = ({
     return sphere
   }
 
-  const focus = (target: Object3D) => {
-    const sphere = setLimitsFor(target)
-    if (sphere === undefined) return
-    void controls.fitToSphere(sphere, true)
-    onFocus(target)
+  const focus = (targets: readonly Object3D[]) => {
+    const sphere = setLimitsFor(targets)
+    if (sphere !== undefined) void controls.fitToSphere(sphere, true)
   }
 
-  const follow = (target: Object3D) => {
-    const sphere = setLimitsFor(target)
+  const follow = (targets: readonly Object3D[]) => {
+    const sphere = setLimitsFor(targets)
     if (sphere === undefined) return
     const { x, y, z } = sphere.center
     void controls.moveTo(x, y, z, true)
     void controls.dollyTo(readEndDistance(), true)
-    onFocus(target)
   }
 
   // camera-controls measures its angles with Y up. Straight down or up keeps the front of the plate
@@ -166,8 +165,9 @@ export const startNavigation = ({
       return
     }
     const shape = pickModel(x, y)
-    if (shape === undefined) focus(models)
-    else follow(shape)
+    if (shape === undefined) focus([models])
+    else follow([shape])
+    onPick(shape)
   }
 
   let pointer: { x: number; y: number; isShiftHeld: boolean } | undefined

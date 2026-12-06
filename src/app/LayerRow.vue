@@ -1,0 +1,123 @@
+<script setup lang="ts">
+import { computed, useTemplateRef, watch } from 'vue'
+
+import {
+  Box,
+  ChevronDown,
+  ChevronRight,
+  Cylinder,
+  Eye,
+  EyeOff,
+  Group,
+} from '@lucide/vue'
+
+import type { DropPlace } from '../document/commands'
+import type { Layer } from '../document/types'
+
+const dropClasses: Record<DropPlace, string> = {
+  before: 'shadow-[inset_0_2px_0_0_var(--foreground)]',
+  after: 'shadow-[inset_0_-2px_0_0_var(--foreground)]',
+  inside: 'ring-1 ring-inset ring-foreground',
+}
+
+const props = defineProps<{
+  layer: Layer
+  depth: number
+  isSelected: boolean
+  isCollapsed: boolean
+  /** Hidden itself or inside a hidden group. */
+  isDimmed: boolean
+  isRenaming: boolean
+  canEdit: boolean
+  dropPlace: DropPlace | undefined
+}>()
+
+const emit = defineEmits<{
+  select: [isAdding: boolean]
+  toggleCollapsed: []
+  toggleHidden: []
+  startRename: []
+  rename: [name: string]
+  cancelRename: []
+}>()
+
+const nameInputRef = useTemplateRef<HTMLInputElement>('nameInput')
+
+const icon = computed(() => {
+  if (props.layer.kind === 'group') return Group
+  return props.layer.primitive === 'box' ? Box : Cylinder
+})
+const rowClass = computed(() => [
+  props.isSelected ? 'bg-foreground/10' : 'hover:bg-foreground/5',
+  props.dropPlace === undefined ? '' : dropClasses[props.dropPlace],
+])
+const indent = computed(() => ({ paddingLeft: `${props.depth * 12 + 4}px` }))
+
+watch(nameInputRef, input => {
+  input?.focus()
+  input?.select()
+})
+
+function startRenaming() {
+  if (props.canEdit) emit('startRename')
+}
+
+function finishRenaming() {
+  if (nameInputRef.value !== null) emit('rename', nameInputRef.value.value)
+}
+</script>
+
+<template>
+  <div
+    role="treeitem"
+    :aria-selected="isSelected"
+    :aria-level="depth + 1"
+    :aria-expanded="layer.kind === 'group' ? !isCollapsed : undefined"
+    class="group/row flex h-7 items-center gap-1 pr-1 select-none"
+    :class="rowClass"
+    :style="indent"
+    @click="emit('select', $event.shiftKey)"
+    @dblclick="startRenaming"
+  >
+    <button
+      v-if="layer.kind === 'group'"
+      type="button"
+      class="grid size-5 shrink-0 place-items-center rounded text-muted-foreground hover:text-foreground"
+      :aria-label="isCollapsed ? `Open ${layer.name}` : `Close ${layer.name}`"
+      @click.stop="emit('toggleCollapsed')"
+    >
+      <ChevronRight v-if="isCollapsed" class="size-3.5" />
+      <ChevronDown v-else class="size-3.5" />
+    </button>
+    <span v-else class="w-5 shrink-0" />
+    <component :is="icon" class="size-3.5 shrink-0 text-muted-foreground" />
+    <input
+      v-if="isRenaming"
+      ref="nameInput"
+      class="min-w-0 flex-1 rounded-sm border border-border bg-background px-1 outline-none"
+      :value="layer.name"
+      :aria-label="`Name of ${layer.name}`"
+      @click.stop
+      @keydown.enter="finishRenaming"
+      @keydown.esc="emit('cancelRename')"
+      @blur="finishRenaming"
+    />
+    <span
+      v-else
+      class="min-w-0 flex-1 truncate px-1"
+      :class="isDimmed ? 'text-muted-foreground' : 'text-foreground'"
+    >
+      {{ layer.name }}
+    </span>
+    <button
+      type="button"
+      class="grid size-6 shrink-0 place-items-center rounded text-muted-foreground hover:text-foreground"
+      :class="layer.hidden ? '' : 'invisible group-hover/row:visible'"
+      :aria-label="layer.hidden ? `Show ${layer.name}` : `Hide ${layer.name}`"
+      @click.stop="emit('toggleHidden')"
+    >
+      <EyeOff v-if="layer.hidden" class="size-3.5" />
+      <Eye v-else class="size-3.5" />
+    </button>
+  </div>
+</template>

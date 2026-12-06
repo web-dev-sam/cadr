@@ -15,6 +15,7 @@
     "dead-code": "knip && knip --production"
   },
   "dependencies": {
+    "@lucide/vue": "^1.88.0",
     "@vueuse/core": "^15.1.0",
     "camera-controls": "^3.1.2",
     "comlink": "^4.4.2",

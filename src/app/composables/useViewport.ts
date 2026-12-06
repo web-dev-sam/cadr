@@ -3,6 +3,7 @@ import type { MaybeRefOrGetter } from 'vue'
 
 import { useElementSize } from '@vueuse/core'
 
+import type { Doc, Id, Vec3 } from '../../document/types'
 import type { MeshBuffers } from '../../kernel/api'
 import { createViewport } from '../../viewport/createViewport'
 import type { Viewport } from '../../viewport/createViewport'
@@ -10,19 +11,23 @@ import { useNavigationKeys } from './useNavigationKeys'
 
 type ViewportOptions = {
   canvas: MaybeRefOrGetter<HTMLCanvasElement | null>
-  meshes: MaybeRefOrGetter<MeshBuffers[]>
-  isFocusShown: MaybeRefOrGetter<boolean>
-  onFocus: (isShape: boolean) => void
-  onPlace: () => void
+  doc: MaybeRefOrGetter<Doc>
+  meshes: MaybeRefOrGetter<Record<Id, MeshBuffers>>
+  selection: MaybeRefOrGetter<readonly Id[]>
+  isSelectionShown: MaybeRefOrGetter<boolean>
+  onPick: (id: Id | undefined) => void
+  onMove: (ids: Id[], offset: Vec3) => void
 }
 
-/** Runs a viewport on the canvas while it is mounted: size, models and keyboard navigation. */
+/** Runs a viewport on the canvas while it is mounted: size, document, selection and keyboard navigation. */
 export const useViewport = ({
   canvas,
+  doc,
   meshes,
-  isFocusShown,
-  onFocus,
-  onPlace,
+  selection,
+  isSelectionShown,
+  onPick,
+  onMove,
 }: ViewportOptions) => {
   let viewport: Viewport | undefined
   const { width, height } = useElementSize(canvas)
@@ -31,10 +36,11 @@ export const useViewport = ({
     () => toValue(canvas),
     target => {
       if (target === null) return
-      const created = createViewport(target, { onFocus, onPlace })
+      const created = createViewport(target, { onPick, onMove })
       created.resize(width.value, height.value)
+      created.showDocument(toValue(doc))
       created.showMeshes(toValue(meshes))
-      created.showFocus(toValue(isFocusShown))
+      created.showSelection(toValue(selection), toValue(isSelectionShown))
       viewport = created
       onWatcherCleanup(() => {
         created.dispose()
@@ -49,24 +55,31 @@ export const useViewport = ({
   })
 
   watch(
+    () => toValue(doc),
+    shown => viewport?.showDocument(shown),
+  )
+
+  watch(
     () => toValue(meshes),
     shown => viewport?.showMeshes(shown),
   )
 
   watch(
-    () => toValue(isFocusShown),
-    isShown => viewport?.showFocus(isShown),
+    () => [toValue(selection), toValue(isSelectionShown)] as const,
+    ([ids, isShown]) => viewport?.showSelection(ids, isShown),
   )
 
   const focusAll = () => viewport?.focusAll()
   useNavigationKeys({
     focusAll,
+    frameSelection: () => viewport?.frameSelection(),
     orbitBy: (azimuth, polar) => viewport?.orbitBy(azimuth, polar),
     zoomBy: factor => viewport?.zoomBy(factor),
   })
 
   return {
     focusAll,
+    focusLayer: (id: Id) => viewport?.focusLayer(id),
     startMove: () => viewport?.startMove() ?? false,
     cancelMove: () => viewport?.cancelMove(),
   }
