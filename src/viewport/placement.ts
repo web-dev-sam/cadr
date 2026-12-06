@@ -1,7 +1,8 @@
-import { Box3, Raycaster, Vector2, Vector3 } from 'three'
+import { Box3, Plane, Raycaster, Vector2, Vector3 } from 'three'
 import type { PerspectiveCamera } from 'three'
 
-export type MovePlan = { axis: number; offset: Vector3 }
+/** The world axes the move runs along, by index (0 is X), and how far the shape goes. */
+export type MovePlan = { axes: number[]; offset: Vector3 }
 
 type MoveRequest = {
   camera: PerspectiveCamera
@@ -17,7 +18,9 @@ const worldAxes = [
   new Vector3(0, 0, 1),
 ]
 const endOnLimit = 0.97
+const grazingLimit = 0.05
 const axisReach = 1e5
+const plateNormal = new Vector3(0, 0, 1)
 
 const projectToScreen = (
   point: Vector3,
@@ -41,18 +44,38 @@ const measureScreenGap = (
   return Math.abs(offset.x * along.y - offset.y * along.x)
 }
 
-/**
- * Where a shape goes along the world axis whose screen line passes closest to the cursor. Axes seen
- * end-on are skipped. The cursor holds the shape's end that faces the camera, so the shape stays
- * visible behind it, and that end lands on the grid.
- */
-export const planMove = ({
-  camera,
-  viewSize,
-  cursor,
-  bounds,
-  grid,
-}: MoveRequest): MovePlan | undefined => {
+const castRay = (
+  camera: PerspectiveCamera,
+  viewSize: Vector2,
+  cursor: Vector2,
+) => {
+  const raycaster = new Raycaster()
+  raycaster.setFromCamera(
+    new Vector2(
+      (cursor.x / viewSize.x) * 2 - 1,
+      -(cursor.y / viewSize.y) * 2 + 1,
+    ),
+    camera,
+  )
+  return raycaster.ray
+}
+
+/** How far the camera-facing end along `axis` goes to land on the grid at `target`, so the cursor never hides the shape. */
+const measureLanding = (
+  { camera, bounds, grid }: MoveRequest,
+  axis: number,
+  target: number,
+) => {
+  const facesCamera =
+    camera.position.getComponent(axis) >=
+    bounds.getCenter(new Vector3()).getComponent(axis)
+  const end = (facesCamera ? bounds.max : bounds.min).getComponent(axis)
+  return Math.round(target / grid) * grid - end
+}
+
+/** Slides along the axis drawn nearest the cursor (never one seen end-on); see `measureLanding`. */
+export const planMove = (request: MoveRequest): MovePlan | undefined => {
+  const { camera, viewSize, cursor, bounds } = request
   const center = bounds.getCenter(new Vector3())
   const toCenter = center.clone().sub(camera.position).normalize()
   const step = camera.position.distanceTo(center) * 0.01
@@ -75,27 +98,38 @@ export const planMove = ({
   if (chosen === undefined) return undefined
   const { axis, direction } = chosen
 
-  const raycaster = new Raycaster()
-  raycaster.setFromCamera(
-    new Vector2(
-      (cursor.x / viewSize.x) * 2 - 1,
-      -(cursor.y / viewSize.y) * 2 + 1,
-    ),
-    camera,
-  )
   const onAxis = new Vector3()
-  raycaster.ray.distanceSqToSegment(
+  castRay(camera, viewSize, cursor).distanceSqToSegment(
     center.clone().addScaledVector(direction, -axisReach),
     center.clone().addScaledVector(direction, axisReach),
     undefined,
     onAxis,
   )
-  const facesCamera =
-    camera.position.getComponent(axis) >= center.getComponent(axis)
-  const end = (facesCamera ? bounds.max : bounds.min).getComponent(axis)
-  const landing = Math.round(onAxis.getComponent(axis) / grid) * grid
+  const landing = measureLanding(request, axis, onAxis.getComponent(axis))
   return {
-    axis,
-    offset: new Vector3().setComponent(axis, landing - end),
+    axes: [axis],
+    offset: new Vector3().setComponent(axis, landing),
+  }
+}
+
+/** Slides on the horizontal plane through the camera-facing top or bottom; nothing when grazing. */
+export const planPlaneMove = (request: MoveRequest): MovePlan | undefined => {
+  const { camera, viewSize, cursor, bounds } = request
+  const ray = castRay(camera, viewSize, cursor)
+  if (Math.abs(ray.direction.z) < grazingLimit) return undefined
+  const isAbove = camera.position.z >= bounds.getCenter(new Vector3()).z
+  const height = isAbove ? bounds.max.z : bounds.min.z
+  const onPlane = ray.intersectPlane(
+    new Plane(plateNormal, -height),
+    new Vector3(),
+  )
+  if (onPlane === null) return undefined
+  return {
+    axes: [0, 1],
+    offset: new Vector3(
+      measureLanding(request, 0, onPlane.x),
+      measureLanding(request, 1, onPlane.y),
+      0,
+    ),
   }
 }

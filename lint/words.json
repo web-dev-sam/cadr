@@ -62,6 +62,7 @@
   },
   "verbs": [
     "add",
+    "aim",
     "allow",
     "apply",
     "as",
@@ -71,6 +72,7 @@
     "call",
     "can",
     "cancel",
+    "cast",
     "change",
     "check",
     "choose",

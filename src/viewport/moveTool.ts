@@ -10,7 +10,7 @@ import {
 } from 'three'
 import type { Object3D, PerspectiveCamera } from 'three'
 
-import { planMove } from './placement'
+import { planMove, planPlaneMove } from './placement'
 
 type MoveSetup = {
   parent: Object3D
@@ -52,6 +52,8 @@ const createAxes = (bounds: Box3) => {
     if (index === 0) line.rotation.z = Math.PI / 2
     if (index === 2) line.rotation.x = Math.PI / 2
     line.renderOrder = 1
+    // The vertical axis shows only while Shift is held.
+    line.visible = index !== 2
     axes.add(line)
   })
   return axes
@@ -94,18 +96,14 @@ export const createMoveTool = ({ parent, camera, grid }: MoveSetup) => {
       parent.add(ghost, axes)
       move = { shape, bounds, ghost, axes }
     },
-    follow: (cursor: Vector2, viewSize: Vector2) => {
+    follow: (cursor: Vector2, viewSize: Vector2, isPlanar: boolean) => {
       if (move === undefined) return
-      const plan = planMove({
-        camera,
-        viewSize,
-        cursor,
-        bounds: move.bounds,
-        grid,
-      })
+      const request = { camera, viewSize, cursor, bounds: move.bounds, grid }
+      const plan = isPlanar ? planPlaneMove(request) : planMove(request)
       move.axes.children.forEach((line, index) => {
+        line.visible = !isPlanar || index !== 2
         if (line instanceof Mesh && line.material instanceof MeshBasicMaterial)
-          line.material.opacity = index === plan?.axis ? 1 : idleOpacity
+          line.material.opacity = plan?.axes.includes(index) ? 1 : idleOpacity
       })
       move.ghost.visible = plan !== undefined
       if (plan !== undefined)

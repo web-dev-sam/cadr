@@ -16,7 +16,7 @@ import type { ViewCube } from './viewCube'
 /** A tool that, while active, takes clicks and hovers away from focusing. */
 type PointerTool = {
   isActive: () => boolean
-  hover: (x: number, y: number) => void
+  hover: (x: number, y: number, isShiftHeld: boolean) => void
   click: () => void
 }
 
@@ -33,10 +33,14 @@ type NavigationSetup = {
 
 export type Navigation = {
   focus: (target: Object3D) => void
+  /** Focuses `target` without framing it: the camera slides along, keeping its angle and distance. */
+  follow: (target: Object3D) => void
   orbitBy: (azimuth: number, polar: number) => void
   zoomBy: (factor: number) => void
   /** Right-drag orbits like left-drag, for tools whose left click does something else. */
   allowRightDrag: (isAllowed: boolean) => void
+  /** Lets a tool that just started act on where the cursor already is. */
+  refreshTool: () => void
   stop: () => void
 }
 
@@ -97,15 +101,30 @@ export const startNavigation = ({
       .getPosition(new Vector3(), true)
       .distanceTo(controls.getTarget(new Vector3(), true))
 
-  const focus = (target: Object3D) => {
+  const setLimitsFor = (target: Object3D) => {
     const sphere = measureSphere(target)
     const scene = measureSphere(models)
-    if (sphere.isEmpty() || scene.isEmpty()) return
+    if (sphere.isEmpty() || scene.isEmpty()) return undefined
     controls.minDistance =
       controls.getDistanceToFitSphere(sphere.radius) * closestFit
     controls.maxDistance =
       controls.getDistanceToFitSphere(scene.radius) * farthestFit
+    return sphere
+  }
+
+  const focus = (target: Object3D) => {
+    const sphere = setLimitsFor(target)
+    if (sphere === undefined) return
     void controls.fitToSphere(sphere, true)
+    onFocus(target)
+  }
+
+  const follow = (target: Object3D) => {
+    const sphere = setLimitsFor(target)
+    if (sphere === undefined) return
+    const { x, y, z } = sphere.center
+    void controls.moveTo(x, y, z, true)
+    void controls.dollyTo(readEndDistance(), true)
     onFocus(target)
   }
 
@@ -142,16 +161,29 @@ export const startNavigation = ({
       if (direction !== undefined) lookFrom(direction)
       return
     }
-    if (tool.isActive()) tool.click()
-    else focus(pickModel(x, y) ?? models)
+    if (tool.isActive()) {
+      tool.click()
+      return
+    }
+    const shape = pickModel(x, y)
+    if (shape === undefined) focus(models)
+    else follow(shape)
+  }
+
+  let pointer: { x: number; y: number; isShiftHeld: boolean } | undefined
+  const showToolPlan = () => {
+    if (pointer === undefined || !tool.isActive()) return false
+    if (viewCube.contains(pointer.x, pointer.y)) return false
+    tool.hover(pointer.x, pointer.y, pointer.isShiftHeld)
+    return true
   }
 
   const showHoverCursor = (event: PointerEvent) => {
-    if (event.buttons !== 0) return
     const { x, y } = toCanvas(event)
+    pointer = { x, y, isShiftHeld: event.shiftKey }
+    if (event.buttons !== 0) return
     if (viewCube.showHover(x, y)) requestRender()
-    if (tool.isActive() && !viewCube.contains(x, y)) {
-      tool.hover(x, y)
+    if (showToolPlan()) {
       canvas.style.cursor = 'crosshair'
       return
     }
@@ -159,7 +191,15 @@ export const startNavigation = ({
     canvas.style.cursor = isClickable ? 'pointer' : ''
   }
 
+  // Pressing or releasing Shift changes the tool's plan without moving the mouse.
+  const followShift = (event: KeyboardEvent) => {
+    if (event.key !== 'Shift' || pointer === undefined) return
+    pointer.isShiftHeld = event.shiftKey
+    showToolPlan()
+  }
+
   const hideHover = () => {
+    pointer = undefined
     if (viewCube.showHover(-1, -1)) requestRender()
   }
 
@@ -171,14 +211,20 @@ export const startNavigation = ({
   canvas.addEventListener('pointermove', showHoverCursor)
   canvas.addEventListener('pointerleave', hideHover)
   canvas.addEventListener('contextmenu', preventMenu)
+  window.addEventListener('keydown', followShift)
+  window.addEventListener('keyup', followShift)
 
   return {
     focus,
+    follow,
     orbitBy: (azimuth, polar) => {
       void controls.rotate(azimuth, polar, true)
     },
     zoomBy: factor => {
       void controls.dollyTo(readEndDistance() * factor, true)
+    },
+    refreshTool: () => {
+      if (showToolPlan()) canvas.style.cursor = 'crosshair'
     },
     allowRightDrag: isAllowed => {
       controls.mouseButtons.right = isAllowed ? ACTION.ROTATE : ACTION.NONE
@@ -190,6 +236,8 @@ export const startNavigation = ({
       canvas.removeEventListener('pointermove', showHoverCursor)
       canvas.removeEventListener('pointerleave', hideHover)
       canvas.removeEventListener('contextmenu', preventMenu)
+      window.removeEventListener('keydown', followShift)
+      window.removeEventListener('keyup', followShift)
     },
   }
 }

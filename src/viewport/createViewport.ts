@@ -117,8 +117,12 @@ export const createViewport = (
     viewCube,
     tool: {
       isActive: moveTool.isMoving,
-      hover: (x, y) => {
-        moveTool.follow(new Vector2(x, y), new Vector2(width, height))
+      hover: (x, y, isShiftHeld) => {
+        moveTool.follow(
+          new Vector2(x, y),
+          new Vector2(width, height),
+          !isShiftHeld,
+        )
         isStale = true
       },
       click: () => {
@@ -126,7 +130,7 @@ export const createViewport = (
         if (placed === undefined) return
         navigation.allowRightDrag(false)
         fitShadow()
-        navigation.focus(placed)
+        navigation.follow(placed)
         onPlace()
       },
     },
@@ -194,6 +198,7 @@ export const createViewport = (
       if (!(focused instanceof Mesh)) return false
       moveTool.start(focused)
       navigation.allowRightDrag(true)
+      navigation.refreshTool()
       isStale = true
       return true
     },

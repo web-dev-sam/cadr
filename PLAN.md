@@ -111,7 +111,7 @@ Day estimates assume focused work. Each milestone: **Goal → Build → Your che
 ### M1: Camera feel (3–4 days) ⭐ most important checkpoint
 **Goal:** navigating the 3D view feels obvious to a Figma user.
 **Build:**
-- Turntable camera that orbits and zooms around the focused shape, no roll. Click a shape to focus it; click empty space, `Esc` or `Shift+1` to focus everything. The camera never enters the focused shape nor drifts so far that the scene is lost.
+- Turntable camera that orbits and zooms around the focused shape, no roll. Click a shape to focus it: the camera slides over to it, keeping its angle and zoom. Click empty space, `Esc` or `Shift+1` to frame everything. The camera never enters the focused shape nor drifts so far that the scene is lost.
 - Mouse: left-drag orbit, scroll zoom. Keyboard: arrows orbit, `+`/`-` zoom.
 - Trackpad: later (D10).
 - View cube (click to snap, drag to orbit), floor grid, soft shadow.
@@ -132,8 +132,9 @@ Day estimates assume focused work. Each milestone: **Goal → Build → Your che
 **Goal:** move a whole shape precisely without leaving the camera behind.
 **Build:**
 - View mode works like M1. Edit mode (`E` or the toolbar) lets the focused shape be moved.
-- `M` or the Move button: the 3 world axes light up through the shape; a faint copy slides along the axis whose screen line is closest to the cursor. The cursor holds the copy's end facing the camera, so the copy stays visible, and that end snaps to the 10 mm grid.
-- Click places the shape and returns to edit mode. `Esc` steps back: moving → edit → view.
+- `M` or the Move button: a faint copy slides on the horizontal plane; its corner facing the camera follows the cursor, so the copy stays visible, and snaps to the 10 mm grid. A hint at the bottom left says to hold `Shift`.
+- Holding `Shift` shows all 3 axes, including the vertical one, and the copy slides along the axis whose screen line is closest to the cursor, its camera-facing end on the grid.
+- Click places the shape and returns to edit mode; the camera slides along with it, keeping its angle and zoom. `Esc` steps back: moving → edit → view.
 
 **Your check:**
 1. Move the tall box 30 mm along X so its edge sits on a grid line.

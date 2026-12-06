@@ -38,9 +38,17 @@ const viewport = useViewport({
       @choose="edit.chooseMode"
       @move="edit.startMoving"
     />
-    <StatusLine
-      class="pointer-events-none absolute bottom-3 left-3"
-      :status="status"
-    />
+    <div
+      class="pointer-events-none absolute bottom-3 left-3 flex flex-col items-start gap-2"
+    >
+      <StatusLine :status="status" />
+      <p
+        v-if="mode === 'move'"
+        class="rounded-md border border-border bg-background/80 px-3 py-1.5 text-sm text-muted-foreground backdrop-blur"
+      >
+        Hold <kbd class="text-foreground">Shift</kbd> to move along one axis,
+        including up and down
+      </p>
+    </div>
   </main>
 </template>

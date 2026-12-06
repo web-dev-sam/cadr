@@ -1,6 +1,6 @@
-import { readonly, shallowRef } from 'vue'
+import { computed, readonly, shallowRef } from 'vue'
 
-import { onKeyStroke } from '@vueuse/core'
+import { onKeyStroke, useLocalStorage } from '@vueuse/core'
 
 export type Mode = 'view' | 'edit' | 'move'
 
@@ -10,25 +10,28 @@ type EditActions = {
   focusAll: () => void
 }
 
-/**
- * View mode only looks; edit mode lets the focused shape be moved. Placing a shape returns to edit
- * mode. Escape steps back: from moving to edit, from edit to view, and in view shows everything.
- */
+/** View or edit mode survives a reload, a move does not. Esc steps back: move, edit, view, show all. */
 export const useEditMode = ({
   startMove,
   cancelMove,
   focusAll,
 }: EditActions) => {
-  const mode = shallowRef<Mode>('view')
+  const savedMode = useLocalStorage<string>('cadr.mode', 'view')
+  const isMoving = shallowRef(false)
   const hasFocusedShape = shallowRef(false)
+  const mode = computed<Mode>(() => {
+    if (isMoving.value) return 'move'
+    return savedMode.value === 'edit' ? 'edit' : 'view'
+  })
 
   function chooseMode(next: 'view' | 'edit') {
-    if (mode.value === 'move') cancelMove()
-    mode.value = next
+    if (isMoving.value) cancelMove()
+    isMoving.value = false
+    savedMode.value = next
   }
 
   function startMoving() {
-    if (mode.value === 'edit' && startMove()) mode.value = 'move'
+    if (mode.value === 'edit' && startMove()) isMoving.value = true
   }
 
   function stepBack() {
@@ -52,7 +55,7 @@ export const useEditMode = ({
   })
 
   return {
-    mode: readonly(mode),
+    mode,
     hasFocusedShape: readonly(hasFocusedShape),
     chooseMode,
     startMoving,
@@ -60,7 +63,7 @@ export const useEditMode = ({
       hasFocusedShape.value = isShape
     },
     recordPlace: () => {
-      mode.value = 'edit'
+      isMoving.value = false
     },
   }
 }
