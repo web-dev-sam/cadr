@@ -15,14 +15,13 @@ export const useNavigationKeys = ({
   zoomBy,
 }: NavigationActions) => {
   const keyActions: Record<string, () => void> = {
-    ArrowLeft: () => orbitBy(turn, 0),
-    ArrowRight: () => orbitBy(-turn, 0),
-    ArrowUp: () => orbitBy(0, turn),
-    ArrowDown: () => orbitBy(0, -turn),
+    ArrowLeft: () => orbitBy(-turn, 0),
+    ArrowRight: () => orbitBy(turn, 0),
+    ArrowUp: () => orbitBy(0, -turn),
+    ArrowDown: () => orbitBy(0, turn),
     '+': () => zoomBy(1 / zoomStep),
     '=': () => zoomBy(1 / zoomStep),
     '-': () => zoomBy(zoomStep),
-    Escape: focusAll,
   }
 
   // Ctrl and Cmd with + and - stay the browser's page zoom.

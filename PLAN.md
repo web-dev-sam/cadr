@@ -59,7 +59,7 @@ Go to next milestone?        go / one more round / rethink
 
 ```
 src/
-  app/          Vue components: AppShell, LayersPanel, Inspector, Toolbar, HintBar, ViewCube
+  app/          Vue components: AppShell, LayersPanel, Inspector, Toolbar, ViewCube
   stores/       Pinia: selection, tool, document, settings
   viewport/     three.js scene, camera controls, picking, hover, gizmos (no Vue)
   document/     doc types, commands, undo/redo, parameters/expressions (no Vue)
@@ -116,7 +116,7 @@ Day estimates assume focused work. Each milestone: **Goal → Build → Your che
 - Trackpad: later (D10).
 - View cube (click to snap, drag to orbit), floor grid, soft shadow.
 - `Shift+1` fit all. `Shift+2` fit selection moves to M2, where selection exists.
-- Hint bar with the current controls.
+- No hint bar: the controls should explain themselves; modes and tools live in buttons on top.
 - A test scene: 3 boxes of different sizes, one small detail (a 2mm peg).
 
 **Your check (5 min), mouse and keyboard:**
@@ -127,6 +127,21 @@ Day estimates assume focused work. Each milestone: **Goal → Build → Your che
 
 **Exit criteria:** all 4 tasks done without thinking about the controls.
 **Not included:** selection, editing.
+
+### M1.1: View and edit modes, move a shape
+**Goal:** move a whole shape precisely without leaving the camera behind.
+**Build:**
+- View mode works like M1. Edit mode (`E` or the toolbar) lets the focused shape be moved.
+- `M` or the Move button: the 3 world axes light up through the shape; a faint copy slides along the axis whose screen line is closest to the cursor. The cursor holds the copy's end facing the camera, so the copy stays visible, and that end snaps to the 10 mm grid.
+- Click places the shape and returns to edit mode. `Esc` steps back: moving → edit → view.
+
+**Your check:**
+1. Move the tall box 30 mm along X so its edge sits on a grid line.
+2. Lift the small box 20 mm, then cancel a move with `Esc`.
+3. Did the copy ever jump to an axis you did not mean?
+
+**Exit criteria:** both moves done first try, no surprise axis.
+**Not included:** saving moves (lost on reload until the document model in M3), rotate, typed distances.
 
 ### M2: Hover + selection (2–3 days)
 **Goal:** you always know what a click will select.

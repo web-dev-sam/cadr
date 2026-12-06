@@ -1,0 +1,57 @@
+import { Box3, PerspectiveCamera, Vector2, Vector3 } from 'three'
+import { describe, expect, it } from 'vitest'
+
+import { planMove } from '../placement'
+
+const viewSize = new Vector2(1200, 800)
+const bounds = new Box3(new Vector3(-5, -5, 0), new Vector3(5, 5, 10))
+
+const placeCamera = (position: Vector3) => {
+  const camera = new PerspectiveCamera(45, viewSize.x / viewSize.y, 0.01, 1e5)
+  camera.up.set(0, 0, 1)
+  camera.position.copy(position)
+  camera.lookAt(0, 0, 5)
+  camera.updateMatrixWorld()
+  return camera
+}
+
+const projectToScreen = (camera: PerspectiveCamera, world: Vector3) => {
+  const ndc = world.clone().project(camera)
+  return new Vector2(
+    ((ndc.x + 1) / 2) * viewSize.x,
+    ((1 - ndc.y) / 2) * viewSize.y,
+  )
+}
+
+const planMoveTo = (camera: PerspectiveCamera, world: Vector3) =>
+  planMove({
+    camera,
+    viewSize,
+    cursor: projectToScreen(camera, world),
+    bounds,
+    grid: 10,
+  })
+
+describe('planMove', () => {
+  const camera = placeCamera(new Vector3(60, -80, 50))
+
+  it('slides along the axis under the cursor and puts the end facing the camera on the grid', () => {
+    const plan = planMoveTo(camera, new Vector3(37, 0, 5))
+    expect(plan?.axis).toBe(0)
+    // The +X end (x = 5) faces the camera and lands on x = 40.
+    expect(plan?.offset.toArray()).toEqual([35, 0, 0])
+  })
+
+  it('holds the end at the far side of the axis when the camera looks from there', () => {
+    const plan = planMoveTo(camera, new Vector3(0, -22, 5))
+    expect(plan?.axis).toBe(1)
+    // The camera sits at negative Y, so the -Y end (y = -5) follows the cursor to y = -20.
+    expect(plan?.offset.toArray()).toEqual([0, -15, 0])
+  })
+
+  it('lifts the top to the grid line under the cursor', () => {
+    const plan = planMoveTo(camera, new Vector3(0, 0, 23))
+    expect(plan?.axis).toBe(2)
+    expect(plan?.offset.toArray()).toEqual([0, 0, 10])
+  })
+})

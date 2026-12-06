@@ -11,6 +11,8 @@ import {
 import type { Sphere } from 'three'
 
 const sunDirection = new Vector3(0.25, -0.35, 1).normalize()
+const plateSize = 400
+export const gridStep = 10
 
 const createGrid = (size: number, cells: number, opacity: number) => {
   const grid = new GridHelper(size, cells, 0x888888, 0x888888)
@@ -38,8 +40,8 @@ export const createStage = () => {
   floor.position.z = -0.05
   floor.receiveShadow = true
   root.add(
-    createGrid(400, 40, 0.18),
-    createGrid(400, 8, 0.35),
+    createGrid(plateSize, plateSize / gridStep, 0.18),
+    createGrid(plateSize, plateSize / (gridStep * 5), 0.35),
     floor,
     sky,
     sun,

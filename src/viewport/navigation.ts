@@ -1,8 +1,24 @@
 import CameraControls from 'camera-controls'
-import { Box3, Raycaster, Sphere, Vector2, Vector3 } from 'three'
+import {
+  Box3,
+  MathUtils,
+  Quaternion,
+  Raycaster,
+  Sphere,
+  Spherical,
+  Vector2,
+  Vector3,
+} from 'three'
 import type { Object3D, PerspectiveCamera } from 'three'
 
 import type { ViewCube } from './viewCube'
+
+/** A tool that, while active, takes clicks and hovers away from focusing. */
+type PointerTool = {
+  isActive: () => boolean
+  hover: (x: number, y: number) => void
+  click: () => void
+}
 
 type NavigationSetup = {
   canvas: HTMLCanvasElement
@@ -10,13 +26,17 @@ type NavigationSetup = {
   controls: CameraControls
   models: Object3D
   viewCube: ViewCube
+  tool: PointerTool
   onFocus: (focused: Object3D) => void
+  requestRender: () => void
 }
 
 export type Navigation = {
   focus: (target: Object3D) => void
   orbitBy: (azimuth: number, polar: number) => void
   zoomBy: (factor: number) => void
+  /** Right-drag orbits like left-drag, for tools whose left click does something else. */
+  allowRightDrag: (isAllowed: boolean) => void
   stop: () => void
 }
 
@@ -31,7 +51,7 @@ const measureSphere = (target: Object3D) =>
 
 /**
  * Keeps the camera on the focused shape: left-drag orbits around its centre, the wheel moves towards
- * it, and the camera never goes inside it nor so far that the scene is lost. A click focuses.
+ * it, and the camera never goes inside it nor so far that the scene is lost.
  */
 export const startNavigation = ({
   canvas,
@@ -39,7 +59,9 @@ export const startNavigation = ({
   controls,
   models,
   viewCube,
+  tool,
   onFocus,
+  requestRender,
 }: NavigationSetup): Navigation => {
   const { ACTION } = CameraControls
   controls.mouseButtons.left = ACTION.ROTATE
@@ -87,23 +109,21 @@ export const startNavigation = ({
     onFocus(target)
   }
 
-  // Straight down or up keeps the front of the plate at the bottom of the screen.
+  // camera-controls measures its angles with Y up. Straight down or up keeps the front of the plate
+  // at the bottom of the screen; the azimuth turns the short way, however far the user has spun.
+  const yUp = new Quaternion().setFromUnitVectors(
+    camera.up,
+    new Vector3(0, 1, 0),
+  )
   const lookFrom = (direction: Vector3) => {
     const facing = direction.clone()
     if (facing.x === 0 && facing.y === 0) facing.y = -poleGap
-    const target = controls.getTarget(new Vector3(), true)
-    const position = target
-      .clone()
-      .addScaledVector(facing.normalize(), readEndDistance())
-    void controls.setLookAt(
-      position.x,
-      position.y,
-      position.z,
-      target.x,
-      target.y,
-      target.z,
-      true,
-    )
+    const view = new Spherical().setFromVector3(facing.applyQuaternion(yUp))
+    const azimuth = controls.azimuthAngle
+    const turn =
+      MathUtils.euclideanModulo(view.theta - azimuth + Math.PI, 2 * Math.PI) -
+      Math.PI
+    void controls.rotateTo(azimuth + turn, view.phi, true)
   }
 
   const startPress = (event: PointerEvent) => {
@@ -122,14 +142,25 @@ export const startNavigation = ({
       if (direction !== undefined) lookFrom(direction)
       return
     }
-    focus(pickModel(x, y) ?? models)
+    if (tool.isActive()) tool.click()
+    else focus(pickModel(x, y) ?? models)
   }
 
   const showHoverCursor = (event: PointerEvent) => {
     if (event.buttons !== 0) return
     const { x, y } = toCanvas(event)
+    if (viewCube.showHover(x, y)) requestRender()
+    if (tool.isActive() && !viewCube.contains(x, y)) {
+      tool.hover(x, y)
+      canvas.style.cursor = 'crosshair'
+      return
+    }
     const isClickable = viewCube.contains(x, y) || pickModel(x, y) !== undefined
     canvas.style.cursor = isClickable ? 'pointer' : ''
+  }
+
+  const hideHover = () => {
+    if (viewCube.showHover(-1, -1)) requestRender()
   }
 
   const preventMenu = (event: Event) => event.preventDefault()
@@ -138,6 +169,7 @@ export const startNavigation = ({
   canvas.addEventListener('pointerup', endPress)
   canvas.addEventListener('pointercancel', endPress)
   canvas.addEventListener('pointermove', showHoverCursor)
+  canvas.addEventListener('pointerleave', hideHover)
   canvas.addEventListener('contextmenu', preventMenu)
 
   return {
@@ -148,11 +180,15 @@ export const startNavigation = ({
     zoomBy: factor => {
       void controls.dollyTo(readEndDistance() * factor, true)
     },
+    allowRightDrag: isAllowed => {
+      controls.mouseButtons.right = isAllowed ? ACTION.ROTATE : ACTION.NONE
+    },
     stop: () => {
       canvas.removeEventListener('pointerdown', startPress)
       canvas.removeEventListener('pointerup', endPress)
       canvas.removeEventListener('pointercancel', endPress)
       canvas.removeEventListener('pointermove', showHoverCursor)
+      canvas.removeEventListener('pointerleave', hideHover)
       canvas.removeEventListener('contextmenu', preventMenu)
     },
   }

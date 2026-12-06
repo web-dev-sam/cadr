@@ -11,10 +11,19 @@ import { useNavigationKeys } from './useNavigationKeys'
 type ViewportOptions = {
   canvas: MaybeRefOrGetter<HTMLCanvasElement | null>
   meshes: MaybeRefOrGetter<MeshBuffers[]>
+  isFocusShown: MaybeRefOrGetter<boolean>
+  onFocus: (isShape: boolean) => void
+  onPlace: () => void
 }
 
 /** Runs a viewport on the canvas while it is mounted: size, models and keyboard navigation. */
-export const useViewport = ({ canvas, meshes }: ViewportOptions) => {
+export const useViewport = ({
+  canvas,
+  meshes,
+  isFocusShown,
+  onFocus,
+  onPlace,
+}: ViewportOptions) => {
   let viewport: Viewport | undefined
   const { width, height } = useElementSize(canvas)
 
@@ -22,9 +31,10 @@ export const useViewport = ({ canvas, meshes }: ViewportOptions) => {
     () => toValue(canvas),
     target => {
       if (target === null) return
-      const created = createViewport(target)
+      const created = createViewport(target, { onFocus, onPlace })
       created.resize(width.value, height.value)
       created.showMeshes(toValue(meshes))
+      created.showFocus(toValue(isFocusShown))
       viewport = created
       onWatcherCleanup(() => {
         created.dispose()
@@ -43,9 +53,21 @@ export const useViewport = ({ canvas, meshes }: ViewportOptions) => {
     shown => viewport?.showMeshes(shown),
   )
 
+  watch(
+    () => toValue(isFocusShown),
+    isShown => viewport?.showFocus(isShown),
+  )
+
+  const focusAll = () => viewport?.focusAll()
   useNavigationKeys({
-    focusAll: () => viewport?.focusAll(),
+    focusAll,
     orbitBy: (azimuth, polar) => viewport?.orbitBy(azimuth, polar),
     zoomBy: factor => viewport?.zoomBy(factor),
   })
+
+  return {
+    focusAll,
+    startMove: () => viewport?.startMove() ?? false,
+    cancelMove: () => viewport?.cancelMove(),
+  }
 }

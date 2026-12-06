@@ -15,9 +15,12 @@ import {
 } from 'three'
 import type { PerspectiveCamera, WebGLRenderer } from 'three'
 
-const size = 96
+const idleSize = 96
+const hoverSize = 144
 const margin = 16
 const cornerZone = 0.55
+// Just outside the cube's faces at ±1, so the mark draws over them.
+const markReach = 1.02
 
 // BoxGeometry's face order (+x, -x, +y, -y, +z, -z) before the cube turns from Y-up to Z-up.
 const labels = ['RIGHT', 'LEFT', 'TOP', 'BOTTOM', 'FRONT', 'BACK']
@@ -46,6 +49,8 @@ export type ViewCube = {
   contains: (x: number, y: number) => boolean
   /** The view direction for the face, edge or corner under the pixel, as a vector of -1, 0, 1. */
   pickDirection: (x: number, y: number) => Vector3 | undefined
+  /** Marks the face, edge or corner a click at the pixel would pick; true when the mark changed. */
+  showHover: (x: number, y: number) => boolean
   render: (
     renderer: WebGLRenderer,
     viewCamera: PerspectiveCamera,
@@ -67,8 +72,21 @@ export const createViewCube = (): ViewCube => {
   )
   cube.add(edges)
   scene.add(cube)
+  // The surface points that snap to one direction fill one axis-aligned box of the cube.
+  const mark = new Mesh(
+    new BoxGeometry(1, 1, 1),
+    new MeshBasicMaterial({
+      color: 0xe5484d,
+      transparent: true,
+      opacity: 0.55,
+    }),
+  )
+  mark.visible = false
+  scene.add(mark)
   const camera = new OrthographicCamera(-1.9, 1.9, 1.9, -1.9, 0.1, 20)
   let canvasWidth = 0
+  let marked = ''
+  let size = idleSize
 
   const toCubeNdc = (x: number, y: number) =>
     new Vector2(
@@ -76,26 +94,46 @@ export const createViewCube = (): ViewCube => {
       -((y - margin) / size) * 2 + 1,
     )
 
+  const isInside = (x: number, y: number) => {
+    const ndc = toCubeNdc(x, y)
+    return Math.abs(ndc.x) <= 1 && Math.abs(ndc.y) <= 1
+  }
+
+  const pickDirection = (x: number, y: number) => {
+    const raycaster = new Raycaster()
+    raycaster.setFromCamera(toCubeNdc(x, y), camera)
+    const [hit] = raycaster.intersectObject(cube, false)
+    if (hit === undefined) return undefined
+    const snap = (part: number) =>
+      Math.abs(part) > cornerZone ? Math.sign(part) : 0
+    return new Vector3(snap(hit.point.x), snap(hit.point.y), snap(hit.point.z))
+  }
+
   return {
     resize: (width: number) => {
       canvasWidth = width
     },
-    contains: (x: number, y: number) => {
-      const ndc = toCubeNdc(x, y)
-      return Math.abs(ndc.x) <= 1 && Math.abs(ndc.y) <= 1
-    },
-    pickDirection: (x, y) => {
-      const raycaster = new Raycaster()
-      raycaster.setFromCamera(toCubeNdc(x, y), camera)
-      const [hit] = raycaster.intersectObject(cube, false)
-      if (hit === undefined) return undefined
-      const snap = (part: number) =>
-        Math.abs(part) > cornerZone ? Math.sign(part) : 0
-      return new Vector3(
-        snap(hit.point.x),
-        snap(hit.point.y),
-        snap(hit.point.z),
-      )
+    contains: isInside,
+    pickDirection,
+    showHover: (x, y) => {
+      const isOver = isInside(x, y)
+      const lastSize = size
+      size = isOver ? hoverSize : idleSize
+      const direction = isOver ? pickDirection(x, y) : undefined
+      const key = direction?.toArray().join() ?? ''
+      if (key === marked) return size !== lastSize
+      marked = key
+      mark.visible = direction !== undefined
+      if (direction === undefined) return true
+      for (const axis of [0, 1, 2]) {
+        const side = direction.getComponent(axis)
+        mark.scale.setComponent(
+          axis,
+          side === 0 ? cornerZone * 2 : markReach - cornerZone,
+        )
+        mark.position.setComponent(axis, (side * (markReach + cornerZone)) / 2)
+      }
+      return true
     },
     render: (renderer, viewCamera, height) => {
       const facing = new Vector3().setFromMatrixColumn(
@@ -115,6 +153,8 @@ export const createViewCube = (): ViewCube => {
     },
     dispose: () => {
       geometry.dispose()
+      mark.geometry.dispose()
+      mark.material.dispose()
       edges.geometry.dispose()
       edges.material.dispose()
       for (const material of materials) {

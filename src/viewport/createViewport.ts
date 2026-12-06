@@ -19,10 +19,12 @@ import {
   Vector4,
   WebGLRenderer,
 } from 'three'
+import type { Object3D } from 'three'
 
 import type { MeshBuffers } from '../kernel/api'
+import { createMoveTool } from './moveTool'
 import { startNavigation } from './navigation'
-import { createStage } from './stage'
+import { createStage, gridStep } from './stage'
 import { createViewCube } from './viewCube'
 
 CameraControls.install({
@@ -45,7 +47,17 @@ export type Viewport = {
   focusAll: () => void
   orbitBy: (azimuth: number, polar: number) => void
   zoomBy: (factor: number) => void
+  /** Starts moving the focused shape; false when the whole scene is focused. */
+  startMove: () => boolean
+  cancelMove: () => void
+  /** Paints the focused shape in the highlight colour; edit mode shows it, view mode does not. */
+  showFocus: (isShown: boolean) => void
   dispose: () => void
+}
+
+type ViewportEvents = {
+  onFocus: (isShape: boolean) => void
+  onPlace: () => void
 }
 
 const buildGeometry = ({ vertices, normals, triangles }: MeshBuffers) => {
@@ -57,7 +69,10 @@ const buildGeometry = ({ vertices, normals, triangles }: MeshBuffers) => {
 }
 
 /** A three.js view of the XY build plate, Z up, rendered only when something changed. */
-export const createViewport = (canvas: HTMLCanvasElement): Viewport => {
+export const createViewport = (
+  canvas: HTMLCanvasElement,
+  { onFocus, onPlace }: ViewportEvents,
+): Viewport => {
   const renderer = new WebGLRenderer({
     canvas,
     antialias: true,
@@ -83,17 +98,44 @@ export const createViewport = (canvas: HTMLCanvasElement): Viewport => {
   controls.smoothTime = 0.12
   void controls.setLookAt(160, -220, 150, 0, 0, 0)
   const viewCube = createViewCube()
+  const moveTool = createMoveTool({ parent: scene, camera, grid: gridStep })
+  let focused: Object3D = models
+  let isFocusShown = false
+  const paintFocus = () => {
+    for (const model of models.children) {
+      if (model instanceof Mesh)
+        model.material =
+          isFocusShown && model === focused ? focusedMaterial : material
+    }
+    isStale = true
+  }
   const navigation = startNavigation({
     canvas,
     camera,
     controls,
     models,
     viewCube,
-    onFocus: focused => {
-      for (const model of models.children) {
-        if (model instanceof Mesh)
-          model.material = model === focused ? focusedMaterial : material
-      }
+    tool: {
+      isActive: moveTool.isMoving,
+      hover: (x, y) => {
+        moveTool.follow(new Vector2(x, y), new Vector2(width, height))
+        isStale = true
+      },
+      click: () => {
+        const placed = moveTool.place()
+        if (placed === undefined) return
+        navigation.allowRightDrag(false)
+        fitShadow()
+        navigation.focus(placed)
+        onPlace()
+      },
+    },
+    onFocus: target => {
+      focused = target
+      paintFocus()
+      onFocus(target !== models)
+    },
+    requestRender: () => {
       isStale = true
     },
   })
@@ -115,6 +157,12 @@ export const createViewport = (canvas: HTMLCanvasElement): Viewport => {
     viewCube.render(renderer, camera, height)
   })
 
+  const fitShadow = () => {
+    stage.fitShadow(
+      new Box3().setFromObject(models).getBoundingSphere(new Sphere()),
+    )
+  }
+
   return {
     showMeshes: meshes => {
       for (const model of models.children) {
@@ -126,9 +174,7 @@ export const createViewport = (canvas: HTMLCanvasElement): Viewport => {
         model.castShadow = true
         models.add(model)
       }
-      stage.fitShadow(
-        new Box3().setFromObject(models).getBoundingSphere(new Sphere()),
-      )
+      fitShadow()
       navigation.focus(models)
       isStale = true
     },
@@ -144,11 +190,28 @@ export const createViewport = (canvas: HTMLCanvasElement): Viewport => {
     focusAll: () => navigation.focus(models),
     orbitBy: navigation.orbitBy,
     zoomBy: navigation.zoomBy,
+    startMove: () => {
+      if (!(focused instanceof Mesh)) return false
+      moveTool.start(focused)
+      navigation.allowRightDrag(true)
+      isStale = true
+      return true
+    },
+    cancelMove: () => {
+      moveTool.cancel()
+      navigation.allowRightDrag(false)
+      isStale = true
+    },
+    showFocus: isShown => {
+      isFocusShown = isShown
+      paintFocus()
+    },
     dispose: () => {
       renderer.setAnimationLoop(null)
       navigation.stop()
       controls.dispose()
       viewCube.dispose()
+      moveTool.dispose()
       for (const model of models.children) {
         if (model instanceof Mesh) model.geometry.dispose()
       }
