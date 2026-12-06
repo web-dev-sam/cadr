@@ -17,7 +17,7 @@ These rules matter more than any technical choice.
 3. **At most 2 feedback rounds per milestone.** After round 2, remaining "Annoying" items go to the polish list and we move on.
 4. **Decisions are logged (section 6).** A logged decision is only reopened with *new evidence* (a failed demo, a real print, a test user struggling), not because it "feels off" again.
 5. **One benchmark object guides everything:** a parametric Raspberry Pi 4 case with lid, screw holes and port cutouts. If a feature doesn't help build the benchmark, it waits.
-6. **Vertical slices, no polishing.** Ugly but working beats pretty but half-done. Visual polish happens once, at M9.
+6. **Vertical slices, no polishing.** Ugly but working beats pretty but half-done. Visual polish happens once, at the last milestone (M6).
 7. **Timeboxes are real.** If a milestone runs 50% over, we stop and decide together: cut scope, change approach, or continue.
 
 ### Feedback checkpoint template (copy for every milestone)
@@ -54,42 +54,48 @@ Go to next milestone?        go / one more round / rethink
 ### Architecture rules
 - **Core logic is plain TS, Vue is only the shell.** The `viewport/`, `document/`, `kernel/` and `print/` folders do not import Vue. This keeps them testable and fast.
 - three.js objects are wrapped with `markRaw` / `shallowRef` and never made deeply reactive.
-- **One document model, many views.** The canvas, layers panel, inspector and (later) code view all read from and write to the same document.
+- **One document model, many views.** The canvas, layers panel, property pane and (later) code view all read from and write to the same document.
 - Every change is a command (`{ type, payload }`), so undo/redo and the history panel come for free.
 
 ```
 src/
-  app/          Vue components: AppShell, LayersPanel, Inspector, Toolbar, ViewCube
-  stores/       Pinia: selection, tool, document, settings
-  viewport/     three.js scene, camera controls, picking, hover, gizmos (no Vue)
-  document/     doc types, commands, undo/redo, parameters/expressions (no Vue)
+  app/          Vue components: AppShell, ModeSwitch, LayersPanel, PropertyPane, Toolbar
+  stores/       Pinia: document, selection, settings
+  viewport/     three.js scene, camera, view cube, picking, move tool (no Vue)
+  document/     doc types, commands, undo/redo (no Vue)
   kernel/       worker.ts, replicad wrapper, comlink API, mesh conversion (no Vue)
-  print/        printer profiles, overhang/wall/bed checks, 3MF/STL export (no Vue)
+  print/        printer profiles, bed check, 3MF/STL export (no Vue)
 ```
 
-### Document model (first draft, gets refined at M5)
+### Document model (first draft, lands in M2)
+
+No faces, edges or sketches: a model is shapes in a layer tree. A shape is solid or a hole; a hole cuts
+the solids of its own group, nested groups included, and at the top level it cuts everything.
 
 ```ts
 type Id = string
-type Expr = string // "40", "width + 2*wall"
+type Vec3 = [number, number, number]
 
 interface Doc {
-  params: Record<string, Expr>   // global variables: wall, tolerance...
   nodes: Record<Id, Node>
-  rootOrder: Id[]                // history / layers order
+  root: Id[]                     // top-level layers, in the order the tree shows them
 }
 
 type Node =
-  | { id: Id; kind: 'sketch'; name: string; plane: PlaneRef; shapes: SketchShape[] }
-  | { id: Id; kind: 'extrude'; name: string; sketch: Id; distance: Expr; mode: 'add' | 'cut' }
-  | { id: Id; kind: 'fillet'; name: string; edges: EdgeQuery; radius: Expr }
-  | { id: Id; kind: 'shell'; name: string; faces: FaceQuery; thickness: Expr }
-  | { id: Id; kind: 'hole'; name: string; face: FaceQuery; preset: HolePreset; at: Vec2Expr[] }
-
-// Geometry is referenced by intent, not by index (to limit the topological naming problem):
-type FaceQuery = { node: Id; select: 'top' | 'bottom' | 'side' | { normal: Vec3; nearest: Vec3 } }
-type EdgeQuery = { node: Id; select: 'all' | 'outer-top' | 'vertical' | { nearest: Vec3 } }
+  | {
+      id: Id; kind: 'shape'; name: string; hidden: boolean
+      primitive: 'box' | 'cylinder' | 'sphere'
+      size: Vec3                 // mm; a cylinder's x is its diameter, z its height
+      position: Vec3             // mm, the bounding box corner nearest the origin
+      rotation: Vec3             // degrees around X, Y, Z
+      edgeRadius: number         // mm, rounds every edge of the shape
+      role: 'solid' | 'hole'
+    }
+  | { id: Id; kind: 'group'; name: string; hidden: boolean; children: Id[] }
 ```
+
+The kernel builds each shape (primitive, edge radius, rotation, position), then per group fuses the
+solids and cuts the holes. Moving a group moves its children; groups carry no transform of their own.
 
 ---
 
@@ -142,82 +148,70 @@ Day estimates assume focused work. Each milestone: **Goal → Build → Your che
 3. Did the copy ever jump to an axis you did not mean?
 
 **Exit criteria:** both moves done first try, no surprise axis.
-**Not included:** saving moves (lost on reload until the document model in M3), rotate, typed distances.
+**Not included:** saving moves (lost on reload until the document model in M2), rotate, typed distances.
 
-### M2: Hover + selection (2–3 days)
-**Goal:** you always know what a click will select.
-**Build:** face and edge IDs carried from replicad meshes (`faceGroups` / edge groups) into three.js; hover highlight; click / shift-click / box select; `Tab` cycles overlapping items; `Esc` clears; a small "1 face selected" label in the inspector.
+### M2: Document, layers, undo (3–4 days)
+**Goal:** every shape is a layer you can see in a tree, and nothing is lost on reload.
+**Build:**
+- The document model (section 2) in `document/`, changed only through commands; the kernel builds every shape from it. The test scene becomes the first document.
+- Layers panel on the left, a tree like Figma's: clicking a layer focuses it, the same as clicking the shape in the 3D view, and the other way round. Double-click renames, the eye hides, `Delete` deletes, drag reorders or moves a layer into or out of a group. `Cmd+G` groups the layers selected in the tree (Shift-click selects several there), `Cmd+Shift+G` ungroups.
+- `Shift+2` frames the focused layer. Moving a shape or a group is a command: `Cmd+Z` / `Cmd+Shift+Z` undo and redo it.
+- The document saves itself in the browser and comes back after a reload.
+
 **Your check:**
-1. Select the top face of a box, then one of its edges, then the whole box.
-2. Select 3 faces on different boxes.
-3. Were you ever surprised by what got selected?
+1. Move two boxes, undo one move, reload: the other box is still moved.
+2. Group the small box and the peg, move the group, rename it "Base".
+3. Hide the tall box, delete it, then undo the delete.
 
-**Exit criteria:** zero "surprise selections" in the test.
-**Not included:** editing.
+**Exit criteria:** nothing is lost on reload; the tree always matches the 3D view.
+**Not included:** adding shapes, properties, holes.
 
-### M3: Push/pull + undo (3–4 days)
-**Goal:** the core interaction: drag a face to change the shape, with exact numbers.
-**Build:** arrow gizmo on the hovered or selected face; drag to extrude or cut (real kernel ops); typing a number while dragging sets the distance, `Enter` confirms, `Esc` cancels; live preview while dragging; `Cmd+Z` / `Cmd+Shift+Z`. Command system introduced here.
+### M3: Add shapes, property pane (3–4 days)
+**Goal:** build something from nothing, with exact numbers.
+**Build:**
+- Shape buttons in the top bar (edit mode): Box, Cylinder, Sphere. A new shape lands on a grid point of the plate in front of the camera and is focused.
+- Property pane on the right for the focused layer: name, position, size, rotation (degrees around X, Y, Z), edge radius. Typing a number updates the shape; dragging a field's label scrubs the value, like Figma. Every change is a command.
+- The move tool keeps working, and the pane shows the position while moving.
+
 **Your check:**
-1. Make a box 20mm taller by dragging and typing `20`.
-2. Push a face inward 5mm to make a cut.
-3. Undo both, redo one.
-4. Did the preview feel laggy? Where?
+1. Add an 85×56×20 mm box with a 3 mm edge radius.
+2. Add a cylinder 6 mm wide and 10 mm tall, and put it on a top corner of the box by typing its position.
+3. Rotate the cylinder 90° around X, then undo it.
+4. Did any field do something you didn't expect?
 
-**Exit criteria:** tasks done; drag preview stays smooth (target ≥30fps on simple parts).
-**Decision point:** if the kernel is too slow for live preview, preview with a cheap three.js approximation and run the kernel on release.
+**Exit criteria:** done without asking how; the shape updates within about half a second of typing.
+**Not included:** holes.
 
-### M4: Sketch on a face (5–7 days)
-**Goal:** "Figma on any flat face".
-**Build:** double-click a face → camera turns to face it and locks into 2D; Figma-style tools: `R` rectangle, `O` circle, rounded rectangle, line/polyline; snapping to edges, centers and grid; inspector fields for x, y, w, h; Alt + hover shows distances; then extrude or cut the sketch with push/pull; `Esc` leaves sketch mode.
+### M4: Holes (3–4 days)
+**Goal:** cut shapes out of each other, and keep moving the cutter later.
+**Build:**
+- The property pane switches a shape between Solid and Hole. A hole cuts the solids of its group (section 2).
+- In edit mode holes show as a faint see-through copy, so they can be found, clicked and moved; in view mode only the cut shows. The layers panel marks holes.
+- Moving, resizing or regrouping a hole re-cuts.
+
 **Your check:**
-1. On the top face of a box, draw a 30×20 rectangle centered on the face.
-2. Cut it 10mm deep.
-3. Draw a 3mm circle 5mm from a corner, cut it through.
-4. How did this compare to doing it in Figma? What felt different?
+1. Hollow out a box: add a smaller box inside it, make it a hole, group both.
+2. Cut a USB-C opening in one side, then move it 5 mm along that side.
+3. Drag the hole out of the group: the cut disappears; undo brings it back.
 
-**Exit criteria:** tasks done; it feels like Figma, not like CAD.
-**Not included:** constraints solver, splines, text.
+**Exit criteria:** done first try; the cut always matches what the tree shows.
+**Decision point:** if re-cutting while dragging is too slow, the faint copy previews the move and the cut happens on release (how Move already works).
 
-### M5: Layers panel, history, parameters (4–6 days)
-**Goal:** the model is parametric: change a number and everything updates.
-**Build:** layers/history panel (rename, hide, delete, reorder where valid); select a layer → edit its values in the inspector; global variables (`wall = 2`); expressions in any number field (`width + 2*wall`); rebuild only from the changed node downward; faces referenced by intent (see `FaceQuery`).
-**Your check:**
-1. Build a box with a pocket. Change the box width. Does the pocket stay where you expect?
-2. Create `wall = 2`, use it in 2 places, change it to 3.
-3. Rename layers, hide one, then delete one.
-4. Did any change break the model or move things unexpectedly?
-
-**Exit criteria:** changing an earlier value never silently breaks later steps; if it does break, the layer is marked red with a readable reason.
-**Risk to watch:** this is where the topological naming problem appears. Watch it closely and log whatever we decide.
-
-### M6: Print features: fillet, chamfer, shell, holes (4–5 days)
-**Goal:** everything the benchmark case needs.
-**Build:** fillet / chamfer on selected edges with smart presets ("all top edges", "all vertical edges"); shell (hollow out, open one face); hole presets: M2.5 / M3 clearance, heat-set insert, press-fit, plus a global `tolerance` value.
-**Your check:** build the **bottom half of the RPi 4 case** (outer shell, 4 standoffs with heat-set holes, USB-C and HDMI cutouts). Log your time and every moment you got stuck.
-**Exit criteria:** done in under 30 minutes, with no need to ask how.
-
-### M7: Printer awareness + export, plus a real print (3–4 days)
+### M5: Print: bed, export, a real print (3–4 days)
 **Goal:** it goes from screen to printer.
-**Build:** printer profiles (bed size, nozzle); bed outline in the scene; checks for overhangs over 45°, walls thinner than 2× nozzle, and parts that don't fit the bed, shown as highlighted faces and a list in a side panel; 3MF + STL export.
-**Your check:** **print the case bottom.** Do the RPi holes line up? Do the heat-set inserts fit? Do the ports line up?
+**Build:** printer profile (bed size, nozzle); bed outline on the plate; shapes outside the bed marked red; STL and 3MF export of the plate; the RPi 4 case bottom, built from boxes, cylinders and holes, as the first template.
+**Your check:** **print the case bottom.** Do the RPi holes line up? Do the screws or heat-set inserts fit? Do the ports line up?
 **Exit criteria:** a real print that fits (one reprint for tolerance tuning is fine).
 **This is the first big go/no-go for the whole project.**
 
-### M8: Components with props (4–5 days)
-**Goal:** reusable parametric parts, like Figma components.
-**Build:** turn a selection into a component; expose parameters as props (number, boolean, enum); instances in the layers panel; variants (`Case / RPi4`, `Case / RPi5`).
-**Your check:** turn the case into a component with `width`, `depth`, `lid: boolean`, then create a second instance with different sizes.
-**Exit criteria:** you'd actually use this for your next project.
-
-### M9: Polish + first outside users (3–5 days)
+### M6: Polish + first outside users (3–5 days)
 **Build:** work through the polish list, add 3 templates (case, Gridfinity bin, bracket), and a 60-second onboarding.
 **Check:** 3 web-dev friends try it with no instructions and you watch silently. Note where they get stuck.
 
-### After M9: decide together
-Candidates (pick based on M9 feedback, not before): two-way code view (TS/JSX), file save/sync, sharing via URL, assemblies, STEP import.
+### After M6: decide together
+Pick from the parking lot (section 7) based on M6 feedback, not before.
 
-**Total to M7 (first real print): ~5–6 weeks of focused work.**
+**Total to M5 (first real print): about 2.5–3 weeks of focused work.**
 
 ---
 
@@ -226,7 +220,7 @@ Candidates (pick based on M9 feedback, not before): two-way code view (TS/JSX), 
 | When | You do | Takes |
 |---|---|---|
 | Milestone start | Read the goal + check, say "go" or adjust | 5 min |
-| Mid-milestone (optional) | Quick look at a work-in-progress URL, only for M1, M4, M5 | 5 min |
+| Mid-milestone (optional) | Quick look at a work-in-progress URL, only for M2, M3, M4 | 5 min |
 | Milestone end | Run the demo script, fill the checkpoint template | 15–20 min |
 | Milestone end | Go / one more round / rethink | 2 min |
 
@@ -237,11 +231,11 @@ Candidates (pick based on M9 feedback, not before): two-way code view (TS/JSX), 
 | Risk | Found at | Fallback |
 |---|---|---|
 | OCCT WASM too slow or heavy | M0 | Manifold kernel (lose fillets) or hybrid |
-| Trackpad gesture detection unreliable across browsers | M1 | Explicit mouse/trackpad setting, no auto-detect |
-| Mapping picks to faces/edges from replicad meshes | M2 | Own face/edge ID pass on the B-rep |
-| Live preview too slow | M3 | Approximate preview, compute on release |
-| Topological naming breaks models | M5 | Restrict references to intent queries; flag broken steps clearly |
-| Tolerances wrong in real prints | M7 | Calibration print + per-printer tolerance setting |
+| Rebuilding with the kernel too slow while typing or dragging | M3, M4 | Rebuild only the changed group; faint-copy preview, cut on release |
+| Edge radius fails on small or thin shapes (OCCT fillet errors) | M3 | Cap the radius below half the smallest side; mark the field red with the reason |
+| Holes flush with a face leave thin skins (coplanar booleans) | M4 | Let holes overshoot faces they touch by a hair, automatically |
+| Tree drag and drop gets fiddly | M2 | Group and ungroup by shortcut first, drag later |
+| Tolerances wrong in real prints | M5 | Calibration print + per-printer tolerance setting |
 
 ---
 
@@ -255,18 +249,21 @@ Only reopened with new evidence (see rule 4).
 | D2 | three.js directly, no TresJS | Low-level control for picking/gizmos; keep three out of reactivity | 2026-12-06 |
 | D3 | replicad / OpenCascade kernel in a worker (re-check at M0) | Fillets, shell, STEP; needed for printable parts | 2026-12-06 |
 | D4 | Turntable camera, Figma-style controls, trackpad first | Blender's controls are the problem we're solving | 2026-12-06 |
-| D5 | No modes; push/pull + type-while-dragging as the core interaction | Discoverable, no hidden state | 2026-12-06 |
+| D5 | ~~No modes; push/pull + type-while-dragging as the core interaction~~ Superseded by D11 and D12 | Discoverable, no hidden state | 2026-12-06 |
 | D6 | Benchmark object = RPi 4 case | Concrete, printable, covers most features | 2026-12-06 |
-| D7 | No code view, AI, or collaboration before M9 | Focus | 2026-12-06 |
+| D7 | No code view, AI, or collaboration before M6 | Focus | 2026-12-06 |
 | D8 | Tailwind 4 for styling, VueUse for browser composables | Your call; no hand-written CSS or event plumbing | 2026-12-06 |
 | D9 | Vue rules and skills adopted from desktop-app-template (`AGENTS.md`), enforced by oxlint, knip and `just check` | Same conventions as your other projects; checks instead of prose | 2026-12-06 |
 | D10 | Camera orbits and zooms around the focused shape; click focuses. Mouse and keyboard only for now; trackpad later (replaces "trackpad first" in D4) | M1 round 1: orbit around the cursor point and zoom to cursor felt unpredictable and drifted; a fixed target cannot be escaped | 2026-12-06 |
+| D11 | View and edit modes; edit tools (move, add shapes, holes) are buttons on top | M1.1: looking and changing must not be confused | 2026-12-06 |
+| D12 | No face or edge selection, no push/pull, no sketching: models are boxes, cylinders and spheres in a Figma-like layer tree; a shape is solid or a hole, holes cut their group; size, rotation and edge radius live in a property pane | Picking faces, edges and corners is too much for the target user; every operation stays one click or one field | 2026-12-06 |
+| D13 | Document model, undo and browser save come first (M2) | Edits made before the document exists are lost on reload | 2026-12-06 |
 
 ---
 
 ## 7. Parking lot
 
-New ideas go here and stay here until "After M9".
+New ideas go here and stay here until "After M6".
 
 - Two-way code view (TS/JSX)
 - Send to slicer (Bambu Studio / OrcaSlicer / PrusaSlicer)
@@ -276,3 +273,9 @@ New ideas go here and stay here until "After M9".
 - AI: "make a case for this board"
 - Share model via URL
 - Gridfinity generator
+- Variables and expressions in fields (`wall = 2`, `width + 2*wall`)
+- Components with props (Figma-style reusable parts)
+- Hole presets (M2.5 / M3 clearance, heat-set inserts, press-fit)
+- Printability checks (overhangs, thin walls)
+- More primitives (wedge, cone, tube)
+- Trackpad controls
