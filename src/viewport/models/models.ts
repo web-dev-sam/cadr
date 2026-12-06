@@ -5,15 +5,16 @@ import {
   Group,
   MathUtils,
   Mesh,
-  MeshStandardMaterial,
   Vector3,
 } from 'three'
 import type { Object3D } from 'three'
 
-import { measureHalfExtents } from '../document/tree'
-import type { Doc, Id } from '../document/types'
-import type { MeshBuffers } from '../kernel/api'
+import { measureHalfExtents } from '../../document/tree'
+import type { Doc, Id, Role } from '../../document/types'
+import type { MeshBuffers } from '../../kernel/api'
 import { createAnchorDot, createCentreMarks, disposeMarks } from './centreMarks'
+import { createMaterials } from './materials'
+import type { Look } from './materials'
 
 type BuiltGeometry = { buffers: MeshBuffers; geometry: BufferGeometry }
 
@@ -79,7 +80,8 @@ export const listOtherBounds = (
 
 /**
  * The document as three.js objects: a Group per group, a Mesh per shape turned about its centre and
- * placed, each kept by id across changes so the camera and tools can hold on to them.
+ * placed, each kept by id across changes so the camera and tools can hold on to them. Holes are drawn
+ * only in edit mode.
  */
 export const createModels = () => {
   const root = new Group()
@@ -88,28 +90,13 @@ export const createModels = () => {
   const loops = new Group()
   const dot = createAnchorDot()
   marks.add(loops, dot)
-  const material = new MeshStandardMaterial({ color: 0x8aa4c8, roughness: 0.6 })
-  // A flush highlighted face wins by a nudge smaller than the centre loops' lift; selected beats hovered.
-  const selectedMaterial = new MeshStandardMaterial({
-    color: 0x5b8de0,
-    roughness: 0.6,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -4,
-  })
-  const hoveredMaterial = new MeshStandardMaterial({
-    color: 0x8fb3f0,
-    roughness: 0.6,
-    polygonOffset: true,
-    polygonOffsetFactor: -0.5,
-    polygonOffsetUnits: -2,
-  })
+  const materials = createMaterials()
   const objects = new Map<Id, Object3D>()
   const ids = new WeakMap<Object3D, Id>()
   let geometries = new Map<Id, BuiltGeometry>()
   let doc: Doc = { nodes: {}, root: [] }
   let selection: readonly Id[] = []
-  let isSelectionShown = false
+  let isEditing = false
   let inspected: Id | undefined
   let hovered: Id | undefined
 
@@ -117,7 +104,7 @@ export const createModels = () => {
   const showCentreMarks = () => {
     for (const shapeLoops of loops.children) disposeMarks(shapeLoops)
     loops.clear()
-    const marked = new Set(isSelectionShown ? selection : [])
+    const marked = new Set(isEditing ? selection : [])
     if (inspected !== undefined) marked.add(inspected)
     for (const id of marked) {
       const layer = doc.nodes[id]
@@ -143,19 +130,24 @@ export const createModels = () => {
       dot.position.set(...inspectedLayer.anchor)
   }
 
-  const paintLayer = (id: Id, layerMaterial: MeshStandardMaterial) => {
-    objects.get(id)?.traverse(child => {
-      if (child instanceof Mesh) child.material = layerMaterial
+  const findRole = (object: Object3D): Role => {
+    const id = ids.get(object)
+    const layer = id === undefined ? undefined : doc.nodes[id]
+    return layer?.kind === 'shape' ? layer.role : 'solid'
+  }
+
+  const paintLayer = (object: Object3D | undefined, look: Look) => {
+    object?.traverse(child => {
+      if (child instanceof Mesh)
+        child.material = materials.find(findRole(child), look)
     })
   }
 
   const paint = () => {
-    root.traverse(child => {
-      if (child instanceof Mesh) child.material = material
-    })
-    if (hovered !== undefined) paintLayer(hovered, hoveredMaterial)
-    if (isSelectionShown) {
-      for (const id of selection) paintLayer(id, selectedMaterial)
+    paintLayer(root, 'plain')
+    if (hovered !== undefined) paintLayer(objects.get(hovered), 'hovered')
+    if (isEditing) {
+      for (const id of selection) paintLayer(objects.get(id), 'selected')
     }
     showCentreMarks()
   }
@@ -171,9 +163,7 @@ export const createModels = () => {
       existing.geometry = geometry
       return existing
     }
-    const mesh = new Mesh(geometry, material)
-    mesh.castShadow = true
-    return mesh
+    return new Mesh(geometry, materials.find('solid', 'plain'))
   }
 
   const addChildren = (
@@ -188,6 +178,8 @@ export const createModels = () => {
       if (layer === undefined || object === undefined) continue
       object.visible = !layer.hidden
       if (layer.kind === 'shape') {
+        object.visible &&= layer.role === 'solid' || isEditing
+        object.castShadow = layer.role === 'solid'
         const [x, y, z] = layer.anchor
         const half = measureHalfExtents(layer)
         object.position.set(x, y, z + half[2])
@@ -235,10 +227,12 @@ export const createModels = () => {
         if (geometries.get(id)?.geometry !== geometry) geometry.dispose()
       }
     },
-    showSelection: (ids: readonly Id[], isShown: boolean) => {
-      selection = ids
-      isSelectionShown = isShown
-      paint()
+    showSelection: (shown: readonly Id[], isEditMode: boolean) => {
+      selection = shown
+      const isModeChanged = isEditMode !== isEditing
+      isEditing = isEditMode
+      if (isModeChanged) sync()
+      else paint()
     },
     showInspected: (id: Id | undefined) => {
       inspected = id
@@ -253,9 +247,7 @@ export const createModels = () => {
     dispose: () => {
       for (const { geometry } of geometries.values()) geometry.dispose()
       disposeMarks(marks)
-      material.dispose()
-      selectedMaterial.dispose()
-      hoveredMaterial.dispose()
+      materials.dispose()
     },
   }
 }

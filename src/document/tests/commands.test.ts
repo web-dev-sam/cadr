@@ -5,8 +5,11 @@ import type { Command } from '../commands'
 import { nameCopy } from '../properties'
 import { readDocument } from '../storage'
 import { createTestDocument } from '../testDocument'
-import { isShape, measureHalfExtents } from '../tree'
-import type { Vec3 } from '../types'
+import { measureHalfExtents } from '../tree'
+import type { Layer, ShapeLayer, Vec3 } from '../types'
+
+const listShapes = (nodes: Record<string, Layer>): ShapeLayer[] =>
+  Object.values(nodes).flatMap(layer => (layer.kind === 'shape' ? [layer] : []))
 
 const runAll = (...commands: Command[]) =>
   commands.reduce(applyCommand, createTestDocument())
@@ -147,6 +150,20 @@ it('deletes a group with everything inside it', () => {
   expect(doc.root).toEqual(['large-box', 'tall-box'])
 })
 
+it('makes every shape inside a group a hole', () => {
+  const doc = runAll(groupSmallParts, {
+    type: 'setRole',
+    payload: { ids: ['base'], role: 'hole' },
+  })
+  const roles = listShapes(doc.nodes).map(shape => [shape.id, shape.role])
+  expect(Object.fromEntries(roles)).toEqual({
+    'large-box': 'solid',
+    'tall-box': 'solid',
+    'small-box': 'hole',
+    peg: 'hole',
+  })
+})
+
 it('reads back a saved document and rejects a broken tree', () => {
   const saved = runAll(groupSmallParts)
   expect(readDocument(JSON.stringify(saved))).toEqual(saved)
@@ -231,18 +248,18 @@ describe('shape properties', () => {
     expect(doc?.nodes.disc).toMatchObject({ anchor: [0, 0, 63] })
   })
 
-  it('reads a document saved with corners and without rotation or edge radius', () => {
+  it('reads a document saved with corners and without rotation, edge radius or role', () => {
     const saved = createTestDocument()
-    const nodes = Object.values(saved.nodes)
-      .filter(isShape)
-      .map(({ id, kind, name, hidden, primitive, size, anchor }) => {
+    const nodes = listShapes(saved.nodes).map(
+      ({ id, kind, name, hidden, primitive, size, anchor }) => {
         const position = [
           anchor[0] - size[0] / 2,
           anchor[1] - size[1] / 2,
           anchor[2],
         ]
         return [id, { id, kind, name, hidden, primitive, size, position }]
-      })
+      },
+    )
     const text = JSON.stringify({
       nodes: Object.fromEntries(nodes),
       root: saved.root,

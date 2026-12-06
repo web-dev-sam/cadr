@@ -48,6 +48,9 @@ const nameInputRef = useTemplateRef<HTMLInputElement>('nameInput')
 const icon = computed(() =>
   props.layer.kind === 'group' ? Group : shapeIcons[props.layer.primitive],
 )
+const isHole = computed(
+  () => props.layer.kind === 'shape' && props.layer.role === 'hole',
+)
 const rowClass = computed(() => [
   props.isSelected ? 'bg-foreground/10' : 'hover:bg-foreground/5',
   props.dropPlace === undefined ? '' : dropClasses[props.dropPlace],
@@ -91,7 +94,12 @@ function finishRenaming() {
       <ChevronDown v-else class="size-3.5" />
     </button>
     <span v-else class="w-5 shrink-0" />
-    <component :is="icon" class="size-3.5 shrink-0 text-muted-foreground" />
+    <!-- A hole's icon is dashed, like its faint copy in the view. -->
+    <component
+      :is="icon"
+      class="size-3.5 shrink-0 text-muted-foreground"
+      :class="isHole ? '[stroke-dasharray:2_2]' : ''"
+    />
     <input
       v-if="isRenaming"
       ref="nameInput"
@@ -108,7 +116,7 @@ function finishRenaming() {
       class="min-w-0 flex-1 truncate px-1"
       :class="isDimmed ? 'text-muted-foreground' : 'text-foreground'"
     >
-      {{ layer.name }}
+      {{ layer.name }}<span v-if="isHole" class="sr-only">, hole</span>
     </span>
     <button
       type="button"

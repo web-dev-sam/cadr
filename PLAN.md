@@ -95,8 +95,9 @@ type Layer =
 ```
 
 The kernel builds each shape (primitive, edge radius) centred on the origin and
-the viewport places it; from M4 it also fuses each group's solids and cuts its holes. Moving a group
-moves its children; groups carry no transform of their own.
+the viewport places it; from M4 it cuts each solid by the holes of its group, and of the groups around it, that
+reach into it, so every shape keeps its own mesh (D15). Moving a group moves its children; groups carry no
+transform of their own.
 
 ---
 
@@ -189,14 +190,14 @@ Day estimates assume focused work. Each milestone: **Goal → Build → Your che
 ### M4: Holes (3–4 days)
 **Goal:** cut shapes out of each other, and keep moving the cutter later.
 **Build:**
-- The property pane switches a shape between Solid and Hole. A hole cuts the solids of its group (section 2).
-- In edit mode holes show as a faint see-through copy, so they can be found, clicked and moved; in view mode only the cut shows. The layers panel marks holes.
-- Moving, resizing or regrouping a hole re-cuts.
+- The Solid/Hole switch sits at the top of the property pane; with a group selected it sets every shape inside. A hole cuts the solids of its group, nested groups included, and at the top level everything it reaches (section 2). A group of only holes is a hole of its parent's group; a hidden hole cuts nothing (D15).
+- In edit mode holes show as a faint see-through copy, so they can be found, clicked and moved; in view mode only the cut shows. The layers panel draws a hole's icon dashed.
+- Moving, resizing, turning, hiding or regrouping a hole re-cuts; holes grow 0.01 mm every way so a face flush with a solid's leaves no skin. Moving a solid together with its holes reuses the cut.
 
 **Your check:**
 1. Hollow out a box: add a smaller box inside it, make it a hole, group both.
 2. Cut a USB-C opening in one side, then move it 5 mm along that side.
-3. Drag the hole out of the group: the cut disappears; undo brings it back.
+3. Group the USB-C hole with something else (or drag it into another group): the opening closes; undo brings it back. Dragged to the top level it keeps cutting, since top-level holes cut everything.
 
 **Exit criteria:** done first try; the cut always matches what the tree shows.
 **Decision point:** if re-cutting while dragging is too slow, the faint copy previews the move and the cut happens on release (how Move already works).
@@ -263,6 +264,7 @@ Only reopened with new evidence (see rule 4).
 | D12 | No face or edge selection, no push/pull, no sketching: models are boxes, cylinders and spheres in a Figma-like layer tree; a shape is solid or a hole, holes cut their group; size, rotation and edge radius live in a property pane | Picking faces, edges and corners is too much for the target user; every operation stays one click or one field | 2026-12-06 |
 | D13 | Document model, undo and browser save come first (M2) | Edits made before the document exists are lost on reload | 2026-12-06 |
 | D14 | A shape's position is the middle of the bottom of the box around it as turned (Tinkercad-style); sizes and turns keep that point | X 0 Y 0 always centres a shape and nothing goes below the plate; a position set before turning put a disc's middle 0.5 mm off where it was typed | 2026-12-06 |
+| D15 | Each solid is cut on its own by the holes that reach it, not fused with its group first; a group of only holes acts as one hole; hidden holes do not cut | Same look as fuse-then-cut while every shape stays its own mesh to click, hover and move, and a moved solid rebuilds alone; grouping holes to tidy the tree must not stop them cutting; the cut always matches what is drawn | 2026-12-06 |
 
 ---
 

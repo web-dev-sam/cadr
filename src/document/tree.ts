@@ -1,7 +1,4 @@
-import type { Axis, Doc, Id, Layer, ShapeLayer, Vec3 } from './types'
-
-export const isShape = (layer: Layer): layer is ShapeLayer =>
-  layer.kind === 'shape'
+import type { Axis, Doc, Id, ShapeLayer, Vec3 } from './types'
 
 export const findParent = (doc: Doc, id: Id): Id | undefined =>
   Object.values(doc.nodes).find(

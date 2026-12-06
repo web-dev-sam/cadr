@@ -1,9 +1,9 @@
 import { computed, onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
-import { isShape } from '../../document/tree'
 import type { Doc, Id } from '../../document/types'
-import type { MeshBuffers, ShapeGeometry } from '../../kernel/api'
+import type { MeshBuffers, MeshRequest } from '../../kernel/api'
+import { planCuts } from '../../kernel/planCuts'
 import { startKernel } from '../../kernel/startKernel'
 
 export type KernelStatus =
@@ -12,8 +12,8 @@ export type KernelStatus =
 
 /**
  * Meshes for the document's shapes, kept by what they were built from: only a shape whose primitive,
- * size or edge radius changed is built again, one batch at a time, so a dragged size skips the values
- * it passed while the worker was busy.
+ * size, edge radius or cutting holes changed is built again, one batch at a time, so a dragged size
+ * skips the values it passed while the worker was busy.
  */
 export const useKernelMeshes = (doc: MaybeRefOrGetter<Doc>) => {
   const meshes = shallowRef<Record<Id, MeshBuffers>>({})
@@ -25,12 +25,11 @@ export const useKernelMeshes = (doc: MaybeRefOrGetter<Doc>) => {
   let isBuilding = false
 
   const shapes = computed(() =>
-    Object.values(toValue(doc).nodes)
-      .filter(isShape)
-      .map(({ id, primitive, size, edgeRadius }) => {
-        const geometry: ShapeGeometry = { primitive, size, edgeRadius }
-        return { id, geometry, key: JSON.stringify(geometry) }
-      }),
+    Object.entries(planCuts(toValue(doc))).map(([id, request]) => ({
+      id,
+      request,
+      key: JSON.stringify(request),
+    })),
   )
 
   // A shape shows its last mesh until the one for its new size arrives, so it never blinks out.
@@ -54,17 +53,17 @@ export const useKernelMeshes = (doc: MaybeRefOrGetter<Doc>) => {
   const buildMissing = async (): Promise<void> => {
     if (isBuilding || !isLoaded.value) return
     const missing = [
-      ...new Map(
+      ...new Map<string, MeshRequest>(
         shapes.value
           .filter(shape => !built.has(shape.key))
-          .map(shape => [shape.key, shape.geometry]),
+          .map(shape => [shape.key, shape.request]),
       ),
     ]
     if (missing.length === 0) return
     isBuilding = true
     try {
       const results = await kernel.buildShapes(
-        missing.map(([, geometry]) => geometry),
+        missing.map(([, request]) => request),
       )
       missing.forEach(([key], index) => {
         const mesh = results[index]

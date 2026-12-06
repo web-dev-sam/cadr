@@ -10,7 +10,7 @@ import {
 } from 'three'
 import type { Object3D, PerspectiveCamera } from 'three'
 
-import { isShown, measureShown } from '../models'
+import { isShown, measureShown } from '../models/models'
 import type { ViewCube } from './viewCube'
 
 /** A tool that, while active, takes clicks and hovers away from focusing. */

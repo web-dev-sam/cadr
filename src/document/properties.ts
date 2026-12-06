@@ -1,5 +1,5 @@
 import { listWithin, measureBounds } from './tree'
-import type { Axis, Doc, Id, Primitive, ShapeLayer, Vec3 } from './types'
+import type { Axis, Doc, Id, Primitive, Role, ShapeLayer, Vec3 } from './types'
 
 const smallestSize = 0.1
 const newShapeSize = 20
@@ -55,6 +55,7 @@ export const addShape = (
     anchor,
     rotation: [0, 0, 0],
     edgeRadius: 0,
+    role: 'solid',
   }
   doc.root.unshift(id)
 }
@@ -103,4 +104,11 @@ export const setEdgeRadius = (doc: Doc, id: Id, radius: number) => {
   if (shape === undefined) return
   shape.edgeRadius = radius
   capEdgeRadius(shape)
+}
+
+export const setRole = (doc: Doc, ids: Id[], role: Role) => {
+  for (const id of ids.flatMap(id => listWithin(doc, id))) {
+    const shape = findShape(doc, id)
+    if (shape !== undefined) shape.role = role
+  }
 }

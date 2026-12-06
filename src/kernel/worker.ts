@@ -4,7 +4,16 @@ import type { Shape3D } from 'replicad'
 import initOpenCascade from 'replicad-opencascadejs'
 import wasmUrl from 'replicad-opencascadejs/wasm?url'
 
-import type { KernelApi, MeshBuffers, ShapeGeometry } from './api'
+import type { Axis, Vec3 } from '../document/types'
+import type { Cut, KernelApi, MeshBuffers, ShapeGeometry } from './api'
+
+// A hole grows this much every way, so a face flush with a solid's leaves no paper-thin skin.
+const overshoot = 0.01
+const worldAxes: [Vec3, Vec3, Vec3] = [
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+]
 
 const loading = initOpenCascade({ locateFile: () => wasmUrl }).then(setOC)
 
@@ -37,11 +46,58 @@ const roundEdges = (solid: Shape3D, radius: number): Shape3D => {
   }
 }
 
+const buildShape = (geometry: ShapeGeometry) =>
+  roundEdges(buildSolid(geometry), geometry.edgeRadius)
+
+const turnShape = (
+  shape: Shape3D,
+  rotation: Vec3,
+  order: Axis[],
+  sign: number,
+) =>
+  order.reduce((turned, axis) => {
+    const angle = rotation[axis] * sign
+    return angle === 0
+      ? turned
+      : turned.rotate(angle, [0, 0, 0], worldAxes[axis])
+  }, shape)
+
+// Three.js turns about X, then Y, then Z of the shape itself: about the world's Z, Y, X in that order.
+const placeHole = ({ hole, holeRotation, solidRotation, offset }: Cut) => {
+  const [width, depth, height] = hole.size
+  const grown: Vec3 = [
+    width + 2 * overshoot,
+    depth + 2 * overshoot,
+    height + 2 * overshoot,
+  ]
+  const tool = turnShape(
+    buildShape({ ...hole, size: grown }),
+    holeRotation,
+    [2, 1, 0],
+    1,
+  )
+  return turnShape(tool.translate(offset), solidRotation, [0, 1, 2], -1)
+}
+
+const cutHoles = (solid: Shape3D, cuts: Cut[]) =>
+  cuts.reduce((shape, cut) => {
+    const tool = placeHole(cut)
+    try {
+      const result = shape.cut(tool)
+      shape.delete()
+      return result
+    } catch {
+      return shape
+    } finally {
+      tool.delete()
+    }
+  }, solid)
+
 const api: KernelApi = {
   load: () => loading,
-  buildShapes: shapes => {
-    const meshes = shapes.map(shape =>
-      convertShape(roundEdges(buildSolid(shape), shape.edgeRadius)),
+  buildShapes: requests => {
+    const meshes = requests.map(({ geometry, cuts }) =>
+      convertShape(cutHoles(buildShape(geometry), cuts)),
     )
     return transfer(
       meshes,

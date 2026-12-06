@@ -5,11 +5,12 @@ import {
   nameNext,
   setEdgeRadius,
   setPosition,
+  setRole,
   setRotation,
   setSize,
 } from './properties'
 import { findParent, listChildren, listInTreeOrder, listWithin } from './tree'
-import type { Axis, Doc, Id, Layer, Primitive, Vec3 } from './types'
+import type { Axis, Doc, Id, Layer, Primitive, Role, Vec3 } from './types'
 
 export type DropPlace = 'before' | 'after' | 'inside'
 
@@ -20,6 +21,7 @@ export type Command =
   | { type: 'setSize'; payload: { id: Id; axis: Axis; value: number } }
   | { type: 'setRotation'; payload: { id: Id; axis: Axis; value: number } }
   | { type: 'setEdgeRadius'; payload: { id: Id; radius: number } }
+  | { type: 'setRole'; payload: { ids: Id[]; role: Role } }
   | { type: 'rename'; payload: { id: Id; name: string } }
   | { type: 'setHidden'; payload: { id: Id; hidden: boolean } }
   | { type: 'delete'; payload: { ids: Id[] } }
@@ -158,6 +160,7 @@ const changeDocument = (doc: Doc, command: Command) => {
     setRotation(doc, payload.id, payload.axis, payload.value)
   else if (type === 'setEdgeRadius')
     setEdgeRadius(doc, payload.id, payload.radius)
+  else if (type === 'setRole') setRole(doc, payload.ids, payload.role)
   else if (type === 'delete') deleteLayers(doc, payload.ids)
   else if (type === 'group') groupLayers(doc, payload.ids, payload.groupId)
   else if (type === 'ungroup') ungroupLayers(doc, payload.ids)

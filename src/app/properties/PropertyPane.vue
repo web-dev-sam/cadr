@@ -2,10 +2,11 @@
 import { computed } from 'vue'
 
 import type { Command } from '../../document/commands'
-import { measureBounds } from '../../document/tree'
-import type { Axis, Doc, Id, Vec3 } from '../../document/types'
+import { listWithin, measureBounds } from '../../document/tree'
+import type { Axis, Doc, Id, Role, Vec3 } from '../../document/types'
 import type { AxisGuide } from '../../viewport/moveTool'
 import NumberField from './NumberField.vue'
+import RoleSwitch from './RoleSwitch.vue'
 
 type Field = {
   label: string
@@ -49,6 +50,19 @@ const shape = computed(() =>
 const title = computed(() => {
   if (layer.value !== undefined) return layer.value.name
   return `${props.selection.length} layers`
+})
+/** The role every shape in the selection shares; `mixed` when they differ, undefined without shapes. */
+const role = computed((): Role | 'mixed' | undefined => {
+  const roles = new Set(
+    props.selection
+      .flatMap(id => listWithin(props.doc, id))
+      .flatMap(id => {
+        const layer = props.doc.nodes[id]
+        return layer?.kind === 'shape' ? [layer.role] : []
+      }),
+  )
+  const [only] = roles
+  return roles.size > 1 ? 'mixed' : only
 })
 
 const positionFields = computed((): Field[] => {
@@ -157,6 +171,18 @@ const sections = computed(() =>
     </p>
     <template v-else>
       <h2 class="truncate font-medium">{{ title }}</h2>
+      <RoleSwitch
+        v-if="role !== undefined"
+        :role="role === 'mixed' ? undefined : role"
+        :disabled="!canEdit"
+        @change="
+          chosen =>
+            emit('change', {
+              type: 'setRole',
+              payload: { ids: [...selection], role: chosen },
+            })
+        "
+      />
       <div
         v-for="section in sections"
         :key="section.title"

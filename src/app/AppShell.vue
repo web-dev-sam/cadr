@@ -45,7 +45,7 @@ const viewport = useViewport({
   doc,
   meshes,
   selection,
-  isSelectionShown: () => mode.value !== 'view',
+  isEditing: () => mode.value !== 'view',
   onPick: id => layers.selectLayer(id),
   onMove: (ids, offset) => {
     edit.recordPlace()

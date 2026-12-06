@@ -22,7 +22,7 @@ import type { MeshBuffers } from '../kernel/api'
 import { startNavigation } from './camera/navigation'
 import { createViewCube } from './camera/viewCube'
 import { startInspection } from './inspection'
-import { createModels, listOtherBounds, measureShown } from './models'
+import { createModels, listOtherBounds, measureShown } from './models/models'
 import { createAxisGuide, createMoveTool } from './moveTool'
 import type { AxisGuide } from './moveTool'
 import { createStage, gridStep } from './stage'
@@ -44,8 +44,8 @@ CameraControls.install({
 export type Viewport = {
   showDocument: (doc: Doc) => void
   showMeshes: (meshes: Record<Id, MeshBuffers>) => void
-  /** Selected layers are painted in the highlight colour only while `isShown` (edit mode). */
-  showSelection: (ids: readonly Id[], isShown: boolean) => void
+  /** Selected layers are painted in the highlight colour, and holes drawn, only while editing. */
+  showSelection: (ids: readonly Id[], isEditing: boolean) => void
   resize: (width: number, height: number) => void
   focusAll: () => void
   /** Slides the camera to the layer, keeping its angle and zoom. */
@@ -214,9 +214,9 @@ export const createViewport = (
       models.showMeshes(meshes)
       showChange()
     },
-    showSelection: (ids, isShown) => {
+    showSelection: (ids, isEditing) => {
       selection = ids
-      models.showSelection(ids, isShown)
+      models.showSelection(ids, isEditing)
       showChange()
     },
     resize: (newWidth, newHeight) => {

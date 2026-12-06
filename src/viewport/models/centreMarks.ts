@@ -11,7 +11,7 @@ import {
 } from 'three'
 import type { Object3D } from 'three'
 
-import type { ShapeLayer } from '../document/types'
+import type { ShapeLayer } from '../../document/types'
 
 const cornerSteps = 12
 const dotPixels = 5

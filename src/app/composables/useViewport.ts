@@ -15,16 +15,16 @@ type ViewportOptions = ViewportEvents & {
   doc: MaybeRefOrGetter<Doc>
   meshes: MaybeRefOrGetter<Record<Id, MeshBuffers>>
   selection: MaybeRefOrGetter<readonly Id[]>
-  isSelectionShown: MaybeRefOrGetter<boolean>
+  isEditing: MaybeRefOrGetter<boolean>
 }
 
-/** Runs a viewport on the canvas while it is mounted: size, document, selection and keyboard navigation. */
+/** Runs a viewport on the canvas while it is mounted: size, document, selection, mode and keyboard navigation. */
 export const useViewport = ({
   canvas,
   doc,
   meshes,
   selection,
-  isSelectionShown,
+  isEditing,
   ...events
 }: ViewportOptions) => {
   let viewport: Viewport | undefined
@@ -38,7 +38,7 @@ export const useViewport = ({
       created.resize(width.value, height.value)
       created.showDocument(toValue(doc))
       created.showMeshes(toValue(meshes))
-      created.showSelection(toValue(selection), toValue(isSelectionShown))
+      created.showSelection(toValue(selection), toValue(isEditing))
       viewport = created
       onWatcherCleanup(() => {
         created.dispose()
@@ -63,8 +63,8 @@ export const useViewport = ({
   )
 
   watch(
-    () => [toValue(selection), toValue(isSelectionShown)] as const,
-    ([ids, isShown]) => viewport?.showSelection(ids, isShown),
+    () => [toValue(selection), toValue(isEditing)] as const,
+    ([ids, isEditMode]) => viewport?.showSelection(ids, isEditMode),
   )
 
   const focusAll = () => viewport?.focusAll()

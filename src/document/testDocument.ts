@@ -18,6 +18,7 @@ const createShape = (
     anchor,
     rotation,
     edgeRadius: 0,
+    role: 'solid',
   }
 }
 

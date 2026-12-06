@@ -12,7 +12,7 @@ import {
 import type { Box3, Object3D, PerspectiveCamera, Vector2 } from 'three'
 
 import type { Axis } from '../document/types'
-import { measureShown } from './models'
+import { measureShown } from './models/models'
 import { planMove, planPlaneMove } from './placement'
 import type { MovePlan } from './placement'
 
