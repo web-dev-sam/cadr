@@ -10,7 +10,7 @@
     "typecheck": "vue-tsc --noEmit && vue-tsc --noEmit -p tsconfig.node.json",
     "format": "oxfmt",
     "test": "vitest run",
-    "lint": "oxlint --deny-warnings src",
+    "lint": "oxlint --deny-warnings .",
     "readability": "node lint/readability/index.ts",
     "dead-code": "knip && knip --production"
   },

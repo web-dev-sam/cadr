@@ -41,7 +41,7 @@ export const checkComments = (
 ): Finding[] => {
   const findings: Finding[] = []
   const starts = findLineStarts(text)
-  const lineEnd = (line: number): number =>
+  const findLineEnd = (line: number): number =>
     line < starts.length ? starts[line]! - 1 : text.length
   const inComment = new Uint8Array(text.length)
   const commentLines = new Set<number>()
@@ -51,7 +51,7 @@ export const checkComments = (
     for (let line = findLine(starts, start); line <= last; line++) {
       const piece = text.slice(
         Math.max(start, starts[line - 1]!),
-        Math.min(end, lineEnd(line)),
+        Math.min(end, findLineEnd(line)),
       )
       const said = stripCommentSyntax(piece)
       if (said === '') continue
@@ -67,7 +67,7 @@ export const checkComments = (
   }
   let codeLines = 0
   for (let line = 1; line <= starts.length; line++) {
-    for (let offset = starts[line - 1]!; offset < lineEnd(line); offset++) {
+    for (let offset = starts[line - 1]!; offset < findLineEnd(line); offset++) {
       if (inComment[offset] === 0 && !/\s/.test(text[offset]!)) {
         codeLines++
         break
