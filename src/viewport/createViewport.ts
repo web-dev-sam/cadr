@@ -21,7 +21,12 @@ import type { MeshBuffers } from '../kernel/api'
 import { startNavigation } from './camera/navigation'
 import { createViewCube } from './camera/viewCube'
 import { startInspection } from './inspection'
-import { createModels, listOtherBounds, measureShown } from './models/models'
+import {
+  createModels,
+  isShown,
+  listOtherBounds,
+  measureShown,
+} from './models/models'
 import { createAxisGuide, createMoveTool } from './moveTool'
 import type { AxisGuide } from './moveTool'
 import { createStage, gridStep } from './stage'
@@ -41,6 +46,8 @@ CameraControls.install({
 })
 
 export type Viewport = {
+  /** Outlines the bed and paints the shapes that reach past it red. */
+  showBed: (bed: Vec3) => void
   showDocument: (doc: Doc) => void
   showMeshes: (meshes: Record<Id, MeshBuffers>) => void
   /** Selected layers are painted in the highlight colour, and holes drawn, only while editing. */
@@ -73,12 +80,13 @@ export type ViewportEvents = {
   /** How far the moving copy is from the layers, undefined while it has no place. */
   onMovePreview: (offset: Vec3 | undefined) => void
   onInspect: (inspected: Inspected | undefined) => void
+  onOffBed: (ids: Id[]) => void
 }
 
 /** A three.js view of the XY build plate, Z up, rendered only when something changed. */
 export const createViewport = (
   canvas: HTMLCanvasElement,
-  { onPick, onMove, onMovePreview, onInspect }: ViewportEvents,
+  { onPick, onMove, onMovePreview, onInspect, onOffBed }: ViewportEvents,
 ): Viewport => {
   const renderer = new WebGLRenderer({
     canvas,
@@ -108,11 +116,16 @@ export const createViewport = (
   let moving: Id[] = []
   let hasFramed = false
   let awaitedFocus: Id | undefined
+  let shownOffBed: Id[] = []
 
+  // A new layer has nothing drawn until the kernel builds it; a hidden one is never waited for.
   const focusLayer = (id: Id) => {
     const object = models.find(id)
-    awaitedFocus = object === undefined ? id : undefined
-    if (object !== undefined) navigation.follow([object])
+    const isWaiting =
+      object === undefined ||
+      (isShown(object) && measureShown([object]).isEmpty())
+    awaitedFocus = isWaiting ? id : undefined
+    if (object !== undefined && !isWaiting) navigation.follow([object])
   }
 
   const findSelected = () =>
@@ -204,10 +217,18 @@ export const createViewport = (
     }
     if (awaitedFocus !== undefined) focusLayer(awaitedFocus)
     axisGuide.show(findSelected(), guide)
+    const offBed = models.listOffBed()
+    if (offBed.join() !== shownOffBed.join()) onOffBed(offBed)
+    shownOffBed = offBed
     isStale = true
   }
 
   return {
+    showBed: bed => {
+      stage.showBed(bed)
+      models.showBed(bed)
+      showChange()
+    },
     showDocument: doc => {
       models.showDocument(doc)
       showChange()

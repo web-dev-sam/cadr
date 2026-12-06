@@ -76,7 +76,7 @@ export const measureHalfExtents = ({
   return [measureAlong(rowX), measureAlong(rowY), measureAlong(rowZ)]
 }
 
-/** The box around every shape in `ids` as turned, those inside groups included: the middle of its bottom, and its size. */
+/** The bottom middle and size of the box round what `ids` print as turned; holes only when nothing else. */
 export const measureBounds = (
   doc: Doc,
   ids: readonly Id[],
@@ -87,8 +87,10 @@ export const measureBounds = (
       const layer = doc.nodes[id]
       return layer?.kind === 'shape' ? [layer] : []
     })
-  if (shapes.length === 0) return undefined
-  const boxes = shapes.map(({ anchor, ...shape }) => {
+  const printed = shapes.filter(shape => shape.role !== 'hole')
+  const measured = printed.length > 0 ? printed : shapes
+  if (measured.length === 0) return undefined
+  const boxes = measured.map(({ anchor, ...shape }) => {
     const [halfX, halfY, halfZ] = measureHalfExtents(shape)
     const [x, y, z] = anchor
     const low: Vec3 = [x - halfX, y - halfY, z]

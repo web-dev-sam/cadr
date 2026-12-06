@@ -215,9 +215,23 @@ Day estimates assume focused work. Each milestone: **Goal → Build → Your che
 3. Hide the sphere: the parts come back whole.
 
 ### M5: Print: bed, export, a real print (3–4 days)
+**Status:** built; **the print check is untested**: no printer yet. Run it when you get one or order a print.
 **Goal:** it goes from screen to printer.
-**Build:** printer profile (bed size, nozzle); bed outline on the plate; shapes outside the bed marked red; STL and 3MF export of the plate; the RPi 4 case bottom, built from boxes, cylinders and holes, as the first template.
-**Your check:** **print the case bottom.** Do the RPi holes line up? Do the screws or heat-set inserts fit? Do the ports line up?
+**Build:**
+- Printer picker bottom right, kept in the browser: Bambu Lab A1/P1S/X1C (default), A1 mini, Prusa MK4, Core One, MINI, Creality Ender-3/K1, Voron 2.4 350, or a custom bed width, depth and print height. No nozzle setting yet: nothing would use it before printability checks (parking lot).
+- The bed outline on the plate, centred. A printed shape reaching past the bed or below the plate turns red, measured on its cut and clipped shape, and a line bottom left says how many.
+- Export the plate as STL or 3MF (D17): one object per top-level layer, its solids cut, clipped and fused into one closed mesh; hidden layers and holes stay out. The 3MF puts the plate centre on the bed centre. GLB (glTF) for Blender and other 3D apps: one named object per top-level layer, in metres with Z up once imported, so it arrives at its real size.
+- Templates menu (edit mode) with the Raspberry Pi 4 case bottom: 2 mm walls and floor, 1 mm clearance round the 85 × 56 mm board, 3 mm standoffs with 2.2 mm holes for M2.5 screws cut into the plastic, and openings for every port and the microSD card. It is inserted as a group, selected, and the camera goes to it.
+- A group's position and size count only what it prints; holes count when nothing else is there.
+
+**Your check without a printer:**
+1. Templates → Raspberry Pi 4 case bottom.
+2. Export 3MF and open it in a free slicer (OrcaSlicer, PrusaSlicer or Bambu Studio work without a printer): one object, in the middle of the bed, no repair warnings; slice it and scroll the layer preview.
+3. Export GLB, import it in Blender (File → Import → glTF 2.0) next to a Raspberry Pi 4 model (the official STEP model, converted, or a community STL): the board sits on the standoffs and the ports line up with the openings.
+
+**Your check with a printer (open):**
+1. Pick your printer, export 3MF, **print it.** Do the Pi's holes line up with the standoffs? Do the screws bite (for heat-set inserts, set the screw holes' radius to about 1.8 mm first)? Do the ports line up?
+
 **Exit criteria:** a real print that fits (one reprint for tolerance tuning is fine).
 **This is the first big go/no-go for the whole project.**
 
@@ -278,6 +292,7 @@ Only reopened with new evidence (see rule 4).
 | D14 | A shape's position is the middle of the bottom of the box around it as turned (Tinkercad-style); sizes and turns keep that point | X 0 Y 0 always centres a shape and nothing goes below the plate; a position set before turning put a disc's middle 0.5 mm off where it was typed | 2026-12-06 |
 | D15 | Each solid is cut on its own by the holes that reach it, not fused with its group first; a group of only holes acts as one hole; hidden holes do not cut | Same look as fuse-then-cut while every shape stays its own mesh to click, hover and move, and a moved solid rebuilds alone; grouping holes to tidy the tree must not stop them cutting; the cut always matches what is drawn | 2026-12-06 |
 | D16 | A third role, Clip: printed like a solid, and trims the other solids of its group to its inside; clips of one group join, outer groups' clips add up | You asked to keep only what is on a dome; the dome must stay part of the print. Figma's mask hides its own shape, so the name is Clip | 2026-12-06 |
+| D17 | Export one object per top-level layer, its solids fused in the kernel and meshed finer than on screen, vertices shared; 3MF centred on the bed; no nozzle setting until something uses it | Slicers treat overlapping shells in one file unpredictably and flag unshared corners as errors; one object per part is how slicers arrange plates | 2026-12-06 |
 
 ---
 

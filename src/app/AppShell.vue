@@ -2,7 +2,9 @@
 import { nextTick, shallowRef, useTemplateRef } from 'vue'
 
 import type { Command } from '../document/commands'
+import { renewIds } from '../document/commands'
 import type { Id, Primitive, Vec3 } from '../document/types'
+import type { Template } from '../templates/templates'
 import type { Inspected } from '../viewport/createViewport'
 import InspectBox from './InspectBox.vue'
 import type { LayerAction } from './LayerMenu.vue'
@@ -14,6 +16,8 @@ import { useEditMode } from './composables/useEditMode'
 import { useKernelMeshes } from './composables/useKernelMeshes'
 import { useLayers } from './composables/useLayers'
 import { useViewport } from './composables/useViewport'
+import PrintPanel from './print/PrintPanel.vue'
+import { usePrint } from './print/usePrint'
 import PropertyPane from './properties/PropertyPane.vue'
 
 const { doc, run, previewCommand, undo, redo } = useDocument()
@@ -38,7 +42,9 @@ const layers = useLayers({
   },
 })
 const { selection, hasClipboard } = layers
-const { meshes, status } = useKernelMeshes(doc)
+const { meshes, status, buildPrint } = useKernelMeshes(doc)
+const print = usePrint({ doc, buildPrint })
+const { printer } = print
 const canvasRef = useTemplateRef<HTMLCanvasElement>('canvas')
 const viewport = useViewport({
   canvas: canvasRef,
@@ -46,6 +52,7 @@ const viewport = useViewport({
   meshes,
   selection,
   isEditing: () => mode.value !== 'view',
+  bed: () => printer.value.bed,
   onPick: id => layers.selectLayer(id),
   onMove: (ids, offset) => {
     edit.recordPlace()
@@ -58,10 +65,14 @@ const viewport = useViewport({
   onInspect: shown => {
     inspected.value = shown
   },
+  onOffBed: ids => {
+    offBed.value = ids
+  },
 })
 
 const moveOffset = shallowRef<Vec3>()
 const inspected = shallowRef<Inspected>()
+const offBed = shallowRef<Id[]>([])
 const layerActions: Record<LayerAction, () => void> = {
   group: layers.groupSelection,
   ungroup: layers.ungroupSelection,
@@ -88,6 +99,15 @@ function chooseLayer(id: Id, isAdding: boolean) {
 function addShape(primitive: Primitive) {
   const id = crypto.randomUUID()
   change({ type: 'add', payload: { id, primitive, anchor: [0, 0, 0] } })
+  layers.selectLayer(id)
+  viewport.focusLayer(id)
+}
+
+function addTemplate(template: Template) {
+  const clip = renewIds(template.create(), () => crypto.randomUUID())
+  change({ type: 'paste', payload: { clip, parent: undefined } })
+  const [id] = clip.root
+  if (id === undefined) return
   layers.selectLayer(id)
   viewport.focusLayer(id)
 }
@@ -138,6 +158,7 @@ async function followPosition(command: Command | undefined) {
         @choose="edit.chooseMode"
         @move="edit.startMoving"
         @add="addShape"
+        @add-template="addTemplate"
       />
       <div
         class="pointer-events-none absolute bottom-3 left-3 flex flex-col items-start gap-2"
@@ -150,7 +171,32 @@ async function followPosition(command: Command | undefined) {
           Hold <kbd class="text-foreground">Shift</kbd> to move along one axis,
           including up and down
         </p>
+        <p
+          v-if="offBed.length > 0"
+          class="rounded-md border border-border bg-background/80 px-3 py-1.5 text-sm text-destructive backdrop-blur"
+        >
+          {{
+            offBed.length === 1
+              ? '1 shape reaches past the bed'
+              : `${offBed.length} shapes reach past the bed`
+          }}
+        </p>
       </div>
+      <PrintPanel
+        class="absolute right-3 bottom-3"
+        :printer="printer"
+        :exporting="print.exporting.value"
+        :can-export="print.canExport.value"
+        @choose-printer="chosen => (printer = chosen)"
+        @export="print.exportPlate"
+      />
+      <p
+        v-if="print.failure.value !== undefined"
+        role="alert"
+        class="absolute right-3 bottom-16 rounded-md border border-border bg-background/80 px-3 py-1.5 text-sm text-destructive backdrop-blur"
+      >
+        {{ print.failure.value }}
+      </p>
       <InspectBox
         v-if="inspected !== undefined"
         :doc="doc"

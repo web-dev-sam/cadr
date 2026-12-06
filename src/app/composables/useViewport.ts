@@ -3,7 +3,7 @@ import type { MaybeRefOrGetter } from 'vue'
 
 import { useElementSize } from '@vueuse/core'
 
-import type { Doc, Id } from '../../document/types'
+import type { Doc, Id, Vec3 } from '../../document/types'
 import type { MeshBuffers } from '../../kernel/api'
 import { createViewport } from '../../viewport/createViewport'
 import type { Viewport, ViewportEvents } from '../../viewport/createViewport'
@@ -16,15 +16,17 @@ type ViewportOptions = ViewportEvents & {
   meshes: MaybeRefOrGetter<Record<Id, MeshBuffers>>
   selection: MaybeRefOrGetter<readonly Id[]>
   isEditing: MaybeRefOrGetter<boolean>
+  bed: MaybeRefOrGetter<Vec3>
 }
 
-/** Runs a viewport on the canvas while it is mounted: size, document, selection, mode and keyboard navigation. */
+/** Runs a viewport on the canvas while it is mounted: size, bed, document, selection, mode and keyboard navigation. */
 export const useViewport = ({
   canvas,
   doc,
   meshes,
   selection,
   isEditing,
+  bed,
   ...events
 }: ViewportOptions) => {
   let viewport: Viewport | undefined
@@ -36,6 +38,7 @@ export const useViewport = ({
       if (target === null) return
       const created = createViewport(target, events)
       created.resize(width.value, height.value)
+      created.showBed(toValue(bed))
       created.showDocument(toValue(doc))
       created.showMeshes(toValue(meshes))
       created.showSelection(toValue(selection), toValue(isEditing))
@@ -60,6 +63,11 @@ export const useViewport = ({
   watch(
     () => toValue(meshes),
     shown => viewport?.showMeshes(shown),
+  )
+
+  watch(
+    () => toValue(bed),
+    shown => viewport?.showBed(shown),
   )
 
   watch(

@@ -2,7 +2,7 @@ import { computed, onScopeDispose, shallowRef, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
 import type { Doc, Id } from '../../document/types'
-import type { MeshBuffers, MeshRequest } from '../../kernel/api'
+import type { MeshBuffers, MeshRequest, PrintPart } from '../../kernel/api'
 import { planCuts } from '../../kernel/planCuts'
 import { startKernel } from '../../kernel/startKernel'
 
@@ -95,5 +95,9 @@ export const useKernelMeshes = (doc: MaybeRefOrGetter<Doc>) => {
     status.value = { phase: 'ready' }
   }, fail)
 
-  return { meshes, status }
+  return {
+    meshes,
+    status,
+    buildPrint: (objects: PrintPart[][]) => kernel.buildPrint(objects),
+  }
 }

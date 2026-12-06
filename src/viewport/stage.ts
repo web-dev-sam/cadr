@@ -1,14 +1,19 @@
 import {
+  BufferGeometry,
   DirectionalLight,
   GridHelper,
   Group,
   HemisphereLight,
+  LineBasicMaterial,
+  LineLoop,
   Mesh,
   PlaneGeometry,
   ShadowMaterial,
   Vector3,
 } from 'three'
 import type { Sphere } from 'three'
+
+import type { Vec3 } from '../document/types'
 
 const sunDirection = new Vector3(0.25, -0.35, 1).normalize()
 const plateSize = 400
@@ -39,10 +44,16 @@ export const createStage = () => {
   )
   floor.position.z = -0.05
   floor.receiveShadow = true
+  const bedOutline = new LineLoop(
+    new BufferGeometry(),
+    new LineBasicMaterial({ color: 0x475569 }),
+  )
+  bedOutline.position.z = 0.02
   root.add(
     createGrid(plateSize, plateSize / gridStep, 0.18),
     createGrid(plateSize, plateSize / (gridStep * 5), 0.35),
     floor,
+    bedOutline,
     sky,
     sun,
     sun.target,
@@ -50,6 +61,20 @@ export const createStage = () => {
 
   return {
     root,
+    /** Outlines the bed, centred on the plate. */
+    showBed: ([width, depth]: Vec3) => {
+      bedOutline.geometry.dispose()
+      bedOutline.geometry = new BufferGeometry().setFromPoints(
+        [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ].map(
+          ([x = 0, y = 0]) => new Vector3((x * width) / 2, (y * depth) / 2, 0),
+        ),
+      )
+    },
     fitShadow: (bounds: Sphere) => {
       const reach = Math.max(bounds.radius, 1)
       sun.target.position.copy(bounds.center)

@@ -10,11 +10,12 @@ import {
 import type { Object3D } from 'three'
 
 import { measureHalfExtents } from '../../document/tree'
-import type { Doc, Id } from '../../document/types'
+import type { Doc, Id, Vec3 } from '../../document/types'
 import type { MeshBuffers } from '../../kernel/api'
 import { createAnchorDot, createCentreMarks, disposeMarks } from './centreMarks'
 import { createMaterials } from './materials'
 import type { Look } from './materials'
+import { listOffBed } from './offBed'
 
 type BuiltGeometry = { buffers: MeshBuffers; geometry: BufferGeometry }
 
@@ -99,6 +100,8 @@ export const createModels = () => {
   let isEditing = false
   let inspected: Id | undefined
   let hovered: Id | undefined
+  let bed: Vec3 | undefined
+  let offBed = new Set<Id>()
 
   // Edit mode marks the selection; holding Alt marks the inspected shape in any mode, with its anchor.
   const showCentreMarks = () => {
@@ -144,7 +147,12 @@ export const createModels = () => {
   }
 
   const paint = () => {
-    paintLayer(root, 'plain')
+    root.traverse(child => {
+      const id = ids.get(child)
+      const look = id !== undefined && offBed.has(id) ? 'offBed' : 'plain'
+      if (child instanceof Mesh)
+        child.material = materials.find(isHole(child), look)
+    })
     if (hovered !== undefined) paintLayer(objects.get(hovered), 'hovered')
     if (isEditing) {
       for (const id of selection) paintLayer(objects.get(id), 'selected')
@@ -203,6 +211,10 @@ export const createModels = () => {
     for (const id of objects.keys()) {
       if (!seen.has(id)) objects.delete(id)
     }
+    offBed =
+      bed === undefined
+        ? new Set()
+        : listOffBed(root, ids.get.bind(ids), doc, bed)
     paint()
   }
 
@@ -242,6 +254,11 @@ export const createModels = () => {
       hovered = id
       paint()
     },
+    showBed: (size: Vec3) => {
+      bed = size
+      sync()
+    },
+    listOffBed: () => [...offBed],
     find: (id: Id) => objects.get(id),
     findId: (object: Object3D) => ids.get(object),
     dispose: () => {

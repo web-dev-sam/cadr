@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import { Box, Circle, Cylinder } from '@lucide/vue'
+import { shallowRef, useTemplateRef } from 'vue'
+
+import { Box, Circle, Cylinder, LayoutTemplate } from '@lucide/vue'
+import { useEventListener } from '@vueuse/core'
 
 import type { Primitive } from '../document/types'
+import { templates } from '../templates/templates'
+import type { Template } from '../templates/templates'
 import type { Mode } from './composables/useEditMode'
 
 const choices = [
@@ -20,7 +25,30 @@ const emit = defineEmits<{
   choose: [mode: 'view' | 'edit']
   move: []
   add: [primitive: Primitive]
+  addTemplate: [template: Template]
 }>()
+
+const templateMenuRef = useTemplateRef<HTMLElement>('templateMenu')
+
+const isTemplateMenuOpen = shallowRef(false)
+
+// A press outside the menu and its button closes it, as the layer menu does.
+useEventListener(
+  window,
+  'pointerdown',
+  event => {
+    const isInside =
+      event.target instanceof Node &&
+      templateMenuRef.value?.contains(event.target)
+    if (isInside !== true) isTemplateMenuOpen.value = false
+  },
+  { capture: true },
+)
+
+function chooseTemplate(template: Template) {
+  isTemplateMenuOpen.value = false
+  emit('addTemplate', template)
+}
 </script>
 
 <template>
@@ -84,6 +112,41 @@ const emit = defineEmits<{
           <component :is="shape.icon" class="size-3.5 text-muted-foreground" />
           {{ shape.label }}
         </button>
+      </div>
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        class="mx-1 h-5 w-px bg-border"
+      />
+      <div ref="templateMenu" class="relative">
+        <button
+          type="button"
+          class="flex items-center gap-1.5 rounded px-2.5 py-1 text-foreground hover:bg-foreground/5"
+          aria-haspopup="menu"
+          :aria-expanded="isTemplateMenuOpen"
+          @click="isTemplateMenuOpen = !isTemplateMenuOpen"
+        >
+          <LayoutTemplate class="size-3.5 text-muted-foreground" />
+          Templates
+        </button>
+        <div
+          v-if="isTemplateMenuOpen"
+          role="menu"
+          aria-label="Templates"
+          class="absolute top-full left-0 z-50 mt-2 flex min-w-56 flex-col rounded-md border border-border bg-background p-1 shadow-lg"
+          @keydown.esc.stop.prevent="isTemplateMenuOpen = false"
+        >
+          <button
+            v-for="template in templates"
+            :key="template.name"
+            type="button"
+            role="menuitem"
+            class="rounded px-2 py-1 text-left text-foreground hover:bg-foreground/10"
+            @click="chooseTemplate(template)"
+          >
+            {{ template.name }}
+          </button>
+        </div>
       </div>
     </template>
   </div>

@@ -1,5 +1,12 @@
 import { expose, transfer } from 'comlink'
-import { makeBaseBox, makeCylinder, makeSphere, setOC } from 'replicad'
+import {
+  isShape3D,
+  makeBaseBox,
+  makeCompound,
+  makeCylinder,
+  makeSphere,
+  setOC,
+} from 'replicad'
 import type { Shape3D } from 'replicad'
 import initOpenCascade from 'replicad-opencascadejs'
 import wasmUrl from 'replicad-opencascadejs/wasm?url'
@@ -13,8 +20,12 @@ import type {
   Tool,
 } from './api'
 
+type MeshQuality = { tolerance: number; angularTolerance: number }
+
 // Holes and clips grow this much every way, so a face flush with a solid's leaves no paper-thin skin.
 const overshoot = 0.01
+const screenQuality: MeshQuality = { tolerance: 0.02, angularTolerance: 10 }
+const printQuality: MeshQuality = { tolerance: 0.01, angularTolerance: 5 }
 const worldAxes: [Vec3, Vec3, Vec3] = [
   [1, 0, 0],
   [0, 1, 0],
@@ -23,8 +34,8 @@ const worldAxes: [Vec3, Vec3, Vec3] = [
 
 const loading = initOpenCascade({ locateFile: () => wasmUrl }).then(setOC)
 
-const convertShape = (shape: Shape3D): MeshBuffers => {
-  const mesh = shape.mesh({ tolerance: 0.02, angularTolerance: 10 })
+const convertShape = (shape: Shape3D, quality: MeshQuality): MeshBuffers => {
+  const mesh = shape.mesh(quality)
   shape.delete()
   return {
     vertices: new Float32Array(mesh.vertices),
@@ -111,17 +122,29 @@ const applyTool = (
   }
 }
 
-const mergeTools = ([first, ...rest]: Shape3D[]) =>
+const joinShapes = (merged: Shape3D, shape: Shape3D): Shape3D => {
+  try {
+    return merged.fuse(shape)
+  } catch {
+    const compound = makeCompound([merged, shape])
+    return isShape3D(compound) ? compound : merged.clone()
+  }
+}
+
+// Shapes OpenCascade cannot fuse are kept side by side, so nothing is lost from a clip or a print.
+const mergeShapes = ([first, ...rest]: Shape3D[]) =>
   first === undefined
     ? undefined
-    : rest.reduce(
-        (region, tool) =>
-          applyTool(region, tool, (shape, other) => shape.fuse(other)),
-        first,
-      )
+    : rest.reduce((merged, shape) => {
+        const joined = joinShapes(merged, shape)
+        merged.delete()
+        shape.delete()
+        return joined
+      }, first)
 
-const buildMesh = ({ geometry, rotation, holes, clips }: MeshRequest) => {
-  if (clips.some(level => level.length === 0)) return createEmptyMesh()
+/** The solid minus its holes and trimmed to its clips; undefined when a clip leaves nothing of it. */
+const buildPart = ({ geometry, rotation, holes, clips }: MeshRequest) => {
+  if (clips.some(level => level.length === 0)) return undefined
   const cut = holes.reduce(
     (solid, hole) =>
       applyTool(solid, placeTool(hole, rotation), (shape, tool) =>
@@ -129,28 +152,49 @@ const buildMesh = ({ geometry, rotation, holes, clips }: MeshRequest) => {
       ),
     buildShape(geometry),
   )
-  const clipped = clips.reduce((solid, level) => {
-    const region = mergeTools(level.map(clip => placeTool(clip, rotation)))
+  return clips.reduce((solid, level) => {
+    const region = mergeShapes(level.map(clip => placeTool(clip, rotation)))
     return region === undefined
       ? solid
       : applyTool(solid, region, (shape, tool) => shape.intersect(tool))
   }, cut)
-  return convertShape(clipped)
 }
+
+const sendMeshes = (meshes: MeshBuffers[]) =>
+  transfer(
+    meshes,
+    meshes.flatMap(mesh => [
+      mesh.vertices.buffer,
+      mesh.normals.buffer,
+      mesh.triangles.buffer,
+    ]),
+  )
 
 const api: KernelApi = {
   load: () => loading,
-  buildShapes: requests => {
-    const meshes = requests.map(buildMesh)
-    return transfer(
-      meshes,
-      meshes.flatMap(mesh => [
-        mesh.vertices.buffer,
-        mesh.normals.buffer,
-        mesh.triangles.buffer,
-      ]),
-    )
-  },
+  buildShapes: requests =>
+    sendMeshes(
+      requests.map(request => {
+        const part = buildPart(request)
+        return part === undefined
+          ? createEmptyMesh()
+          : convertShape(part, screenQuality)
+      }),
+    ),
+  buildPrint: objects =>
+    sendMeshes(
+      objects.map(parts => {
+        const placed = parts.flatMap(({ request, rotation, centre }) => {
+          const part = buildPart(request)
+          if (part === undefined) return []
+          return [turnShape(part, rotation, [2, 1, 0], 1).translate(centre)]
+        })
+        const merged = mergeShapes(placed)
+        return merged === undefined
+          ? createEmptyMesh()
+          : convertShape(merged, printQuality)
+      }),
+    ),
 }
 
 expose(api)

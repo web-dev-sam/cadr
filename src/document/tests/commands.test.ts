@@ -5,7 +5,7 @@ import type { Command } from '../commands'
 import { nameCopy } from '../properties'
 import { readDocument } from '../storage'
 import { createTestDocument } from '../testDocument'
-import { measureHalfExtents } from '../tree'
+import { measureBounds, measureHalfExtents } from '../tree'
 import type { Layer, ShapeLayer, Vec3 } from '../types'
 
 const listShapes = (nodes: Record<string, Layer>): ShapeLayer[] =>
@@ -201,6 +201,15 @@ describe('shape properties', () => {
     )
     expect(doc.nodes['small-box']).toMatchObject({ anchor: [0, -35, 5] })
     expect(doc.nodes.peg).toMatchObject({ anchor: [0, -35, 17] })
+  })
+
+  it('measures a group by what it prints, a lone hole by itself', () => {
+    const doc = runAll(groupSmallParts, {
+      type: 'setRole',
+      payload: { ids: ['peg'], role: 'hole' },
+    })
+    expect(measureBounds(doc, ['base'])?.size).toEqual([40, 25, 12])
+    expect(measureBounds(doc, ['peg'])?.size).toEqual([2, 2, 2])
   })
 
   it('measures the exact box around a turned shape, rounded edges included', () => {
