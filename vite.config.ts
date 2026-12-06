@@ -6,7 +6,7 @@ import vue from '@vitejs/plugin-vue'
 export default defineConfig({
   plugins: [vue(), tailwindcss()],
   clearScreen: false,
-  // The kernel worker imports the OpenCascade module and its wasm file; both stay ES modules.
+  // The kernel worker imports the Manifold module and its wasm file; both stay ES modules.
   worker: { format: 'es' },
-  optimizeDeps: { exclude: ['replicad-opencascadejs'] },
+  optimizeDeps: { exclude: ['manifold-3d'] },
 })

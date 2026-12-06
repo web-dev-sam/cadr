@@ -1,7 +1,7 @@
 # cadr
 
-A Figma-like parametric 3D modeler for web devs who 3D print. Vue 3 shell, three.js viewport, replicad
-(OpenCascade WASM) kernel in a worker. What gets built and when: `PLAN.md`; read the current
+A Figma-like parametric 3D modeler for web devs who 3D print. Vue 3 shell, three.js viewport, Manifold
+(mesh booleans, WASM) kernel in a worker. What gets built and when: `PLAN.md`; read the current
 milestone and the decision log before deciding anything a user sees.
 
 ## Layout
@@ -13,7 +13,7 @@ src/
   stores/                 Pinia, once state crosses components (PLAN.md tech stack)
   viewport/               three.js scene, camera, picking, gizmos          no Vue
   document/               doc types, commands, undo/redo, parameters       no Vue
-  kernel/                 worker, replicad calls, comlink API              no Vue
+  kernel/                 worker, Manifold solids, cut planner, comlink API    no Vue
   print/                  printer profiles, checks, 3MF/STL export         no Vue
   **/tests/               the tests of the folder they sit in
 ```

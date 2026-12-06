@@ -29,7 +29,7 @@ const findShape = (doc: Doc, id: Id) => {
   return layer?.kind === 'shape' ? layer : undefined
 }
 
-// OpenCascade cannot round an edge by half the thinnest side or more, and a sphere has no edges.
+// A radius of half the thinnest side leaves no flat face between the rounded edges; a sphere has no edges.
 const capEdgeRadius = (shape: ShapeLayer) => {
   const [x, y, z] = shape.size
   const thinnest =

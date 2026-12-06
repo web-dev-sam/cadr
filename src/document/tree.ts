@@ -22,7 +22,11 @@ export const listInTreeOrder = (doc: Doc): Id[] =>
   doc.root.flatMap(id => listWithin(doc, id))
 
 /** Rows are world X, Y, Z; columns the shape's own axes. Turns X, then Y, then Z, as three.js does. */
-const createTurnMatrix = ([turnX, turnY, turnZ]: Vec3): [Vec3, Vec3, Vec3] => {
+export const createTurnMatrix = ([turnX, turnY, turnZ]: Vec3): [
+  Vec3,
+  Vec3,
+  Vec3,
+] => {
   const toRadians = (degrees: number) => (degrees * Math.PI) / 180
   const [cosX, sinX] = [Math.cos(toRadians(turnX)), Math.sin(toRadians(turnX))]
   const [cosY, sinY] = [Math.cos(toRadians(turnY)), Math.sin(toRadians(turnY))]

@@ -27,6 +27,6 @@ export type PrintPart = { request: MeshRequest; rotation: Vec3; centre: Vec3 }
 
 export type KernelApi = {
   load: () => Promise<void>
-  buildShapes: (requests: MeshRequest[]) => MeshBuffers[]
-  buildPrint: (objects: PrintPart[][]) => MeshBuffers[]
+  buildShapes: (requests: MeshRequest[]) => Promise<MeshBuffers[]>
+  buildPrint: (objects: PrintPart[][]) => Promise<MeshBuffers[]>
 }

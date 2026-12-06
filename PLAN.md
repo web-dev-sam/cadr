@@ -44,9 +44,9 @@ Go to next milestone?        go / one more round / rethink
 | Styling, browser APIs | Tailwind 4, VueUse | Utility classes; ready-made composables for sizes, keys, storage |
 | 3D rendering | **three.js directly** (no TresJS) | Picking, gizmos and the render loop need low-level control; keeps three.js objects out of Vue reactivity |
 | Camera | `camera-controls` (yomotsu) | Orbit and zoom around a target, distance limits, smooth transitions |
-| Geometry kernel | `replicad` + `replicad-opencascadejs` (WASM) | Real solid modeling: fillet, chamfer, shell, booleans, STEP |
+| Geometry kernel | `manifold-3d` (WASM, 0.5 MB); D18 | Fast, always-closed mesh booleans; rounded edges built exactly per shape. OpenCascade only on demand for exact rounding, hollowing or STEP (parking lot) |
 | Kernel threading | Web Worker + `comlink` | UI never freezes while the kernel computes |
-| Export | 3MF (own small writer, it's zipped XML via `fflate`), STL from replicad | 3MF is what modern slicers want |
+| Export | 3MF (own small writer, it's zipped XML via `fflate`), STL and GLB (own writers) | 3MF is what modern slicers want |
 | Tests | Vitest (document model, ops), Playwright (smoke test of demo scripts) | Demo scripts double as end-to-end tests |
 | Hosting | Cloudflare Pages / Netlify preview per branch | Every milestone gets a URL |
 | Package manager | pnpm | |
@@ -63,7 +63,7 @@ src/
   stores/       Pinia: document, selection, settings
   viewport/     three.js scene, camera, view cube, picking, move tool (no Vue)
   document/     doc types, commands, undo/redo (no Vue)
-  kernel/       worker.ts, replicad wrapper, comlink API, mesh conversion (no Vue)
+  kernel/       worker.ts, Manifold solids, cut planner, comlink API (no Vue)
   print/        printer profiles, bed check, 3MF/STL export (no Vue)
 ```
 
@@ -95,7 +95,7 @@ type Layer =
   | { id: Id; kind: 'group'; name: string; hidden: boolean; children: Id[] }
 ```
 
-The kernel builds each shape (primitive, edge radius) centred on the origin and
+The kernel (Manifold, D18) builds each shape (primitive, edge radius) centred on the origin and
 the viewport places it; from M4 it cuts each solid by the holes of its group, and of the groups around it, that
 reach into it, and from M4.1 trims it to their clips, so every shape keeps its own mesh (D15, D16). Moving a
 group moves its children; groups carry no transform of their own.
@@ -261,9 +261,9 @@ Pick from the parking lot (section 7) based on M6 feedback, not before.
 
 | Risk | Found at | Fallback |
 |---|---|---|
-| OCCT WASM too slow or heavy | M0 | Manifold kernel (lose fillets) or hybrid |
-| Rebuilding with the kernel too slow while typing or dragging | M3, M4 | Done: screen meshes at 0.1% of a shape's size; the old mesh stretches to a new size until its rebuild arrives. Open: clips on rounded parts take about 0.3 s per part (skip parts wholly inside, return parts one by one, several workers) |
-| Edge radius fails on small or thin shapes (OCCT fillet errors) | M3 | Cap the radius below half the smallest side; mark the field red with the reason |
+| OCCT WASM too slow or heavy | M0, M5 | Happened: 1.9 s to cut one dome on a 9-shape model. Switched to Manifold (D18): 18 ms, 0.5 MB instead of 23 MB |
+| Rebuilding with the kernel too slow while typing or dragging | M3, M4 | Done: screen meshes at 0.1% of a shape's size; the old mesh stretches to a new size until its rebuild arrives; Manifold cuts in milliseconds (D18) |
+| Edge radius fails on small or thin shapes | M3 | Cap the radius below half the smallest side; with Manifold a rounded shape is built directly and cannot fail |
 | Holes flush with a face leave thin skins (coplanar booleans) | M4 | Let holes overshoot faces they touch by a hair, automatically |
 | Tree drag and drop gets fiddly | M2 | Group and ungroup by shortcut first, drag later |
 | Tolerances wrong in real prints | M5 | Calibration print + per-printer tolerance setting |
@@ -278,7 +278,7 @@ Only reopened with new evidence (see rule 4).
 |---|---|---|---|
 | D1 | TypeScript + Vue 3 + Vite | Your stack | 2026-12-06 |
 | D2 | three.js directly, no TresJS | Low-level control for picking/gizmos; keep three out of reactivity | 2026-12-06 |
-| D3 | replicad / OpenCascade kernel in a worker (re-check at M0) | Fillets, shell, STEP; needed for printable parts | 2026-12-06 |
+| D3 | ~~replicad / OpenCascade kernel in a worker (re-check at M0)~~ Superseded by D18 | Fillets, shell, STEP; needed for printable parts | 2026-12-06 |
 | D4 | Turntable camera, Figma-style controls, trackpad first | Blender's controls are the problem we're solving | 2026-12-06 |
 | D5 | ~~No modes; push/pull + type-while-dragging as the core interaction~~ Superseded by D11 and D12 | Discoverable, no hidden state | 2026-12-06 |
 | D6 | Benchmark object = RPi 4 case | Concrete, printable, covers most features | 2026-12-06 |
@@ -293,6 +293,7 @@ Only reopened with new evidence (see rule 4).
 | D15 | Each solid is cut on its own by the holes that reach it, not fused with its group first; a group of only holes acts as one hole; hidden holes do not cut | Same look as fuse-then-cut while every shape stays its own mesh to click, hover and move, and a moved solid rebuilds alone; grouping holes to tidy the tree must not stop them cutting; the cut always matches what is drawn | 2026-12-06 |
 | D16 | A third role, Clip: printed like a solid, and trims the other solids of its group to its inside; clips of one group join, outer groups' clips add up | You asked to keep only what is on a dome; the dome must stay part of the print. Figma's mask hides its own shape, so the name is Clip | 2026-12-06 |
 | D17 | Export one object per top-level layer, its solids fused in the kernel and meshed finer than on screen, vertices shared; 3MF centred on the bed; no nozzle setting until something uses it | Slicers treat overlapping shells in one file unpredictably and flag unshared corners as errors; one object per part is how slicers arrange plates | 2026-12-06 |
+| D18 | Manifold (mesh booleans) is the kernel instead of OpenCascade. A rounded box is the hull of a ball in each corner, a rounded cylinder a rounded rectangle spun round its axis; curves are straight segments within 0.1% of a shape's size on screen and 0.01 mm in export. OpenCascade comes back only on demand, in its own worker, for exact rounding or hollowing of a group and STEP import (parking lot) | Your 9-shape dome model took 1.9 s per cut with OpenCascade and 18 ms with Manifold; a 23 MB download becomes 0.5 MB. Lost: STEP export, rounding edges made by a cut, exact circles (below what a printer resolves) | 2026-12-06 |
 
 ---
 
@@ -314,3 +315,5 @@ New ideas go here and stay here until "After M6".
 - Printability checks (overhangs, thin walls)
 - More primitives (wedge, cone, tube)
 - Trackpad controls
+- Rounded and hollow groups: a group option to round all edges by R or hollow it to a wall thickness, built exactly by OpenCascade loaded on demand in its own worker; slow, marked as such (D18)
+- STEP import, meshed once by OpenCascade loaded on demand (D18)
