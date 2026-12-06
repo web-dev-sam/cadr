@@ -89,14 +89,20 @@ export const createModels = () => {
   const dot = createAnchorDot()
   marks.add(loops, dot)
   const material = new MeshStandardMaterial({ color: 0x8aa4c8, roughness: 0.6 })
+  // A flush highlighted face wins by a nudge smaller than the centre loops' lift; selected beats hovered.
   const selectedMaterial = new MeshStandardMaterial({
     color: 0x5b8de0,
     roughness: 0.6,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -4,
   })
-  // Between the plain and selected colours: hovering a layer in the tree points at it, quieter than selecting.
   const hoveredMaterial = new MeshStandardMaterial({
     color: 0x8fb3f0,
     roughness: 0.6,
+    polygonOffset: true,
+    polygonOffsetFactor: -0.5,
+    polygonOffsetUnits: -2,
   })
   const objects = new Map<Id, Object3D>()
   const ids = new WeakMap<Object3D, Id>()

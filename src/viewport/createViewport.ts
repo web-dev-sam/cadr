@@ -90,7 +90,8 @@ export const createViewport = (
     canvas,
     antialias: true,
     alpha: true,
-    logarithmicDepthBuffer: true,
+    // Unlike a logarithmic buffer, keeps the polygon offset that puts highlighted faces in front.
+    reversedDepthBuffer: true,
   })
   renderer.setPixelRatio(window.devicePixelRatio)
   renderer.autoClear = false
@@ -100,7 +101,7 @@ export const createViewport = (
   const stage = createStage()
   const models = createModels()
   scene.add(stage.root, models.root, models.marks)
-  const camera = new PerspectiveCamera(45, 1, 0.01, 100000)
+  const camera = new PerspectiveCamera(45, 1, 0.1, 100000)
   camera.up.set(0, 0, 1)
   const controls = new CameraControls(camera, canvas)
   controls.smoothTime = 0.12
