@@ -6,12 +6,15 @@ import { useElementSize } from '@vueuse/core'
 import type { MeshBuffers } from '../../kernel/api'
 import { createViewport } from '../../viewport/createViewport'
 import type { Viewport } from '../../viewport/createViewport'
+import { useNavigationKeys } from './useNavigationKeys'
 
-/** Runs a viewport on the canvas while it is mounted and keeps it sized and showing `mesh`. */
-export const useViewport = (
-  canvas: MaybeRefOrGetter<HTMLCanvasElement | null>,
-  mesh: MaybeRefOrGetter<MeshBuffers | undefined>,
-) => {
+type ViewportOptions = {
+  canvas: MaybeRefOrGetter<HTMLCanvasElement | null>
+  meshes: MaybeRefOrGetter<MeshBuffers[]>
+}
+
+/** Runs a viewport on the canvas while it is mounted: size, models and keyboard navigation. */
+export const useViewport = ({ canvas, meshes }: ViewportOptions) => {
   let viewport: Viewport | undefined
   const { width, height } = useElementSize(canvas)
 
@@ -21,8 +24,7 @@ export const useViewport = (
       if (target === null) return
       const created = createViewport(target)
       created.resize(width.value, height.value)
-      const shown = toValue(mesh)
-      if (shown !== undefined) created.showMesh(shown)
+      created.showMeshes(toValue(meshes))
       viewport = created
       onWatcherCleanup(() => {
         created.dispose()
@@ -37,9 +39,13 @@ export const useViewport = (
   })
 
   watch(
-    () => toValue(mesh),
-    shown => {
-      if (shown !== undefined) viewport?.showMesh(shown)
-    },
+    () => toValue(meshes),
+    shown => viewport?.showMeshes(shown),
   )
+
+  useNavigationKeys({
+    focusAll: () => viewport?.focusAll(),
+    orbitBy: (azimuth, polar) => viewport?.orbitBy(azimuth, polar),
+    zoomBy: factor => viewport?.zoomBy(factor),
+  })
 }

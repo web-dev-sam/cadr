@@ -6,5 +6,5 @@ export type MeshBuffers = {
 
 export type KernelApi = {
   load: () => Promise<void>
-  buildBox: () => MeshBuffers
+  buildTestScene: () => MeshBuffers[]
 }

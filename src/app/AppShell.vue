@@ -1,18 +1,27 @@
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
 
+import HintLine from './HintLine.vue'
 import StatusLine from './StatusLine.vue'
-import { useKernelBox } from './composables/useKernelBox'
+import { useTestScene } from './composables/useTestScene'
 import { useViewport } from './composables/useViewport'
 
-const { mesh, status } = useKernelBox()
+const { meshes, status } = useTestScene()
 const canvasRef = useTemplateRef<HTMLCanvasElement>('canvas')
-useViewport(canvasRef, mesh)
+useViewport({ canvas: canvasRef, meshes })
 </script>
 
 <template>
   <main class="relative h-dvh overflow-hidden">
-    <canvas ref="canvas" class="absolute inset-0 block size-full" />
-    <StatusLine :status="status" class="absolute bottom-3 left-3" />
+    <canvas
+      ref="canvas"
+      class="absolute inset-0 block size-full touch-none select-none"
+    />
+    <div
+      class="pointer-events-none absolute bottom-3 left-3 flex flex-col items-start gap-2"
+    >
+      <StatusLine :status="status" />
+      <HintLine />
+    </div>
   </main>
 </template>

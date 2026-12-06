@@ -1,41 +1,26 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { KernelStatus } from './composables/useKernelBox'
+import type { SceneStatus } from './composables/useTestScene'
 
-const props = defineProps<{ status: KernelStatus }>()
+const props = defineProps<{ status: SceneStatus }>()
 
 const message = computed(() => {
   const status = props.status
-  switch (status.phase) {
-    case 'loading':
-      return 'Loading the geometry kernel…'
-    case 'building':
-      return `Kernel loaded in ${formatSeconds(status.loadSeconds)}. Building the box…`
-    case 'shown':
-      return `Kernel ${formatSeconds(status.loadSeconds)} · box ${formatSeconds(status.buildSeconds)} · on screen ${formatSeconds(status.pageSeconds)} after page load`
-  }
-  return `The geometry kernel failed: ${status.message}`
+  if (status.phase === 'loading') return 'Loading the geometry kernel…'
+  if (status.phase === 'building') return 'Building the test scene…'
+  if (status.phase === 'failed')
+    return `The geometry kernel failed: ${status.message}`
+  return undefined
 })
-
-function formatSeconds(seconds: number) {
-  return `${seconds.toFixed(2)} s`
-}
 </script>
 
 <template>
-  <div
-    class="flex flex-col gap-0.5 rounded-md border border-border bg-background/80 px-3 py-1.5 text-sm backdrop-blur"
+  <p
+    v-if="message !== undefined"
+    class="rounded-md border border-border bg-background/80 px-3 py-1.5 text-sm backdrop-blur"
+    :class="status.phase === 'failed' ? 'text-destructive' : 'text-foreground'"
   >
-    <p
-      :class="
-        status.phase === 'failed' ? 'text-destructive' : 'text-foreground'
-      "
-    >
-      {{ message }}
-    </p>
-    <p class="text-muted-foreground">
-      Left-drag orbit · right-drag pan · scroll zoom
-    </p>
-  </div>
+    {{ message }}
+  </p>
 </template>

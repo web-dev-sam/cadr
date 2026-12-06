@@ -3,9 +3,7 @@ import {
   Box3,
   BufferAttribute,
   BufferGeometry,
-  DirectionalLight,
-  GridHelper,
-  HemisphereLight,
+  Group,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
@@ -15,6 +13,7 @@ import {
   Scene,
   Sphere,
   Spherical,
+  VSMShadowMap,
   Vector2,
   Vector3,
   Vector4,
@@ -22,6 +21,9 @@ import {
 } from 'three'
 
 import type { MeshBuffers } from '../kernel/api'
+import { startNavigation } from './navigation'
+import { createStage } from './stage'
+import { createViewCube } from './viewCube'
 
 CameraControls.install({
   THREE: {
@@ -38,25 +40,12 @@ CameraControls.install({
 })
 
 export type Viewport = {
-  showMesh: (buffers: MeshBuffers) => void
+  showMeshes: (meshes: MeshBuffers[]) => void
   resize: (width: number, height: number) => void
+  focusAll: () => void
+  orbitBy: (azimuth: number, polar: number) => void
+  zoomBy: (factor: number) => void
   dispose: () => void
-}
-
-const createGrid = () => {
-  const grid = new GridHelper(200, 20, 0x888888, 0x888888)
-  grid.rotation.x = Math.PI / 2
-  grid.material.transparent = true
-  grid.material.opacity = 0.35
-  return grid
-}
-
-const createLights = () => {
-  const sky = new HemisphereLight(0xffffff, 0x8899aa, 2)
-  sky.position.set(0, 0, 1)
-  const sun = new DirectionalLight(0xffffff, 1.5)
-  sun.position.set(80, -60, 140)
-  return [sky, sun]
 }
 
 const buildGeometry = ({ vertices, normals, triangles }: MeshBuffers) => {
@@ -69,46 +58,102 @@ const buildGeometry = ({ vertices, normals, triangles }: MeshBuffers) => {
 
 /** A three.js view of the XY build plate, Z up, rendered only when something changed. */
 export const createViewport = (canvas: HTMLCanvasElement): Viewport => {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true })
+  const renderer = new WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: true,
+    logarithmicDepthBuffer: true,
+  })
   renderer.setPixelRatio(window.devicePixelRatio)
+  renderer.autoClear = false
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = VSMShadowMap
   const scene = new Scene()
-  scene.add(createGrid(), ...createLights())
-  const camera = new PerspectiveCamera(45, 1, 0.1, 5000)
+  const stage = createStage()
+  const models = new Group()
+  scene.add(stage.root, models)
+  const material = new MeshStandardMaterial({ color: 0x8aa4c8, roughness: 0.6 })
+  const focusedMaterial = new MeshStandardMaterial({
+    color: 0x5b8de0,
+    roughness: 0.6,
+  })
+  const camera = new PerspectiveCamera(45, 1, 0.01, 100000)
   camera.up.set(0, 0, 1)
   const controls = new CameraControls(camera, canvas)
-  void controls.setLookAt(120, -160, 110, 0, 0, 0)
-  const material = new MeshStandardMaterial({ color: 0x8aa4c8 })
-  const model = new Mesh(new BufferGeometry(), material)
-  scene.add(model)
+  controls.smoothTime = 0.12
+  void controls.setLookAt(160, -220, 150, 0, 0, 0)
+  const viewCube = createViewCube()
+  const navigation = startNavigation({
+    canvas,
+    camera,
+    controls,
+    models,
+    viewCube,
+    onFocus: focused => {
+      for (const model of models.children) {
+        if (model instanceof Mesh)
+          model.material = model === focused ? focusedMaterial : material
+      }
+      isStale = true
+    },
+  })
+  let width = 1
+  let height = 1
 
   let isStale = true
+  controls.addEventListener('update', () => {
+    isStale = true
+  })
   let lastTime = 0
   renderer.setAnimationLoop(time => {
-    const moved = controls.update((time - lastTime) / 1000)
+    controls.update((time - lastTime) / 1000)
     lastTime = time
-    if (!moved && !isStale) return
-    renderer.render(scene, camera)
+    if (!isStale) return
     isStale = false
+    renderer.clear()
+    renderer.render(scene, camera)
+    viewCube.render(renderer, camera, height)
   })
 
   return {
-    showMesh: buffers => {
-      model.geometry.dispose()
-      model.geometry = buildGeometry(buffers)
-      void controls.fitToSphere(model, true)
+    showMeshes: meshes => {
+      for (const model of models.children) {
+        if (model instanceof Mesh) model.geometry.dispose()
+      }
+      models.clear()
+      for (const buffers of meshes) {
+        const model = new Mesh(buildGeometry(buffers), material)
+        model.castShadow = true
+        models.add(model)
+      }
+      stage.fitShadow(
+        new Box3().setFromObject(models).getBoundingSphere(new Sphere()),
+      )
+      navigation.focus(models)
       isStale = true
     },
-    resize: (width, height) => {
+    resize: (newWidth, newHeight) => {
+      width = Math.max(newWidth, 1)
+      height = Math.max(newHeight, 1)
       renderer.setSize(width, height, false)
-      camera.aspect = width / Math.max(height, 1)
+      camera.aspect = width / height
       camera.updateProjectionMatrix()
+      viewCube.resize(width)
       isStale = true
     },
+    focusAll: () => navigation.focus(models),
+    orbitBy: navigation.orbitBy,
+    zoomBy: navigation.zoomBy,
     dispose: () => {
       renderer.setAnimationLoop(null)
+      navigation.stop()
       controls.dispose()
-      model.geometry.dispose()
+      viewCube.dispose()
+      for (const model of models.children) {
+        if (model instanceof Mesh) model.geometry.dispose()
+      }
       material.dispose()
+      focusedMaterial.dispose()
       renderer.dispose()
     },
   }

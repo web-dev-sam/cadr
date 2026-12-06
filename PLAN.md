@@ -43,7 +43,7 @@ Go to next milestone?        go / one more round / rethink
 | State | Pinia | Standard for Vue; only for UI and document state |
 | Styling, browser APIs | Tailwind 4, VueUse | Utility classes; ready-made composables for sizes, keys, storage |
 | 3D rendering | **three.js directly** (no TresJS) | Picking, gizmos and the render loop need low-level control; keeps three.js objects out of Vue reactivity |
-| Camera | `camera-controls` (yomotsu) | Orbit around cursor, zoom to cursor, rebindable input, smooth transitions |
+| Camera | `camera-controls` (yomotsu) | Orbit and zoom around a target, distance limits, smooth transitions |
 | Geometry kernel | `replicad` + `replicad-opencascadejs` (WASM) | Real solid modeling: fillet, chamfer, shell, booleans, STEP |
 | Kernel threading | Web Worker + `comlink` | UI never freezes while the kernel computes |
 | Export | 3MF (own small writer, it's zipped XML via `fflate`), STL from replicad | 3MF is what modern slicers want |
@@ -111,22 +111,21 @@ Day estimates assume focused work. Each milestone: **Goal → Build → Your che
 ### M1: Camera feel (3–4 days) ⭐ most important checkpoint
 **Goal:** navigating the 3D view feels obvious to a Figma user.
 **Build:**
-- Turntable camera: orbit around the point under the cursor, zoom to cursor, no roll.
-- Mouse: right-drag orbit, space-drag / middle-drag pan, scroll zoom.
-- Trackpad: two-finger orbit, pinch zoom, shift + two-finger pan.
-- Mouse/trackpad setting (with auto-detect as a starting guess).
+- Turntable camera that orbits and zooms around the focused shape, no roll. Click a shape to focus it; click empty space, `Esc` or `Shift+1` to focus everything. The camera never enters the focused shape nor drifts so far that the scene is lost.
+- Mouse: left-drag orbit, scroll zoom. Keyboard: arrows orbit, `+`/`-` zoom.
+- Trackpad: later (D10).
 - View cube (click to snap, drag to orbit), floor grid, soft shadow.
-- `Shift+1` fit all, `Shift+2` fit selection.
+- `Shift+1` fit all. `Shift+2` fit selection moves to M2, where selection exists.
 - Hint bar with the current controls.
 - A test scene: 3 boxes of different sizes, one small detail (a 2mm peg).
 
-**Your check (5 min), do both with mouse AND trackpad:**
+**Your check (5 min), mouse and keyboard:**
 1. Zoom in on the 2mm peg until it fills the screen.
 2. Look at it from below, then return to the top view.
-3. Pan so the largest box is centered.
+3. Put the largest box in the middle of the screen.
 4. Did you ever lose the model or get disoriented? When?
 
-**Exit criteria:** all 4 tasks done without thinking about the controls, on both devices.
+**Exit criteria:** all 4 tasks done without thinking about the controls.
 **Not included:** selection, editing.
 
 ### M2: Hover + selection (2–3 days)
@@ -245,6 +244,7 @@ Only reopened with new evidence (see rule 4).
 | D7 | No code view, AI, or collaboration before M9 | Focus | 2026-12-06 |
 | D8 | Tailwind 4 for styling, VueUse for browser composables | Your call; no hand-written CSS or event plumbing | 2026-12-06 |
 | D9 | Vue rules and skills adopted from desktop-app-template (`AGENTS.md`), enforced by oxlint, knip and `just check` | Same conventions as your other projects; checks instead of prose | 2026-12-06 |
+| D10 | Camera orbits and zooms around the focused shape; click focuses. Mouse and keyboard only for now; trackpad later (replaces "trackpad first" in D4) | M1 round 1: orbit around the cursor point and zoom to cursor felt unpredictable and drifted; a fixed target cannot be escaped | 2026-12-06 |
 
 ---
 

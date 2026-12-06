@@ -215,6 +215,16 @@
     "to",
     "as",
     "with",
-    "default"
+    "default",
+    "continue",
+    "fit",
+    "guess",
+    "look",
+    "orbit",
+    "pan",
+    "prevent",
+    "snap",
+    "steer",
+    "zoom"
   ]
 }
