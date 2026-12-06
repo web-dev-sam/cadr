@@ -104,6 +104,12 @@ function finishRenaming() {
       v-if="isRenaming"
       ref="nameInput"
       class="min-w-0 flex-1 rounded-sm border border-border bg-background px-1 outline-none"
+      autocomplete="off"
+      data-1p-ignore
+      data-lpignore="true"
+      data-bwignore
+      data-protonpass-ignore
+      data-form-type="other"
       :value="layer.name"
       :aria-label="`Name of ${layer.name}`"
       @click.stop

@@ -144,6 +144,12 @@ function readStep(event: { shiftKey: boolean; altKey: boolean }) {
       class="w-full min-w-0 bg-transparent pr-1 outline-none"
       :class="isEditing ? '' : 'pointer-events-none select-none'"
       inputmode="decimal"
+      autocomplete="off"
+      data-1p-ignore
+      data-lpignore="true"
+      data-bwignore
+      data-protonpass-ignore
+      data-form-type="other"
       :aria-label="name"
       :value="shown"
       :disabled="disabled"
