@@ -19,6 +19,7 @@ const createShape = (
     rotation,
     edgeRadius: 0,
     role: 'solid',
+    formulas: {},
   }
 }
 
@@ -33,4 +34,5 @@ const shapes = [
 export const createTestDocument = (): Doc => ({
   nodes: Object.fromEntries(shapes.map(shape => [shape.id, shape])),
   root: shapes.map(shape => shape.id),
+  variables: [],
 })

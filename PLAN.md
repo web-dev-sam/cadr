@@ -80,6 +80,7 @@ type Vec3 = [number, number, number]
 interface Doc {
   nodes: Record<Id, Layer>
   root: Id[]                     // top-level layers, in the order the tree shows them
+  variables: { name: string; formula: string; value: number }[]   // M5.1, in the order the pane lists them
 }
 
 type Layer =
@@ -91,6 +92,7 @@ type Layer =
       rotation: Vec3             // degrees around X, Y, Z
       edgeRadius: number         // mm, rounds every edge of the shape
       role: 'solid' | 'hole' | 'clip'
+      formulas: Partial<Record<'x' | 'y' | 'z' | 'width' | 'depth' | 'height' | 'radius' | 'turnX' | 'turnY' | 'turnZ' | 'edgeRadius', string>>   // M5.1, what was typed per pane field; the numbers above hold the results
     }
   | { id: Id; kind: 'group'; name: string; hidden: boolean; children: Id[] }
 ```
@@ -235,6 +237,29 @@ Day estimates assume focused work. Each milestone: **Goal → Build → Your che
 **Exit criteria:** a real print that fits (one reprint for tolerance tuning is fine).
 **This is the first big go/no-go for the whole project.**
 
+### M5.1: Variables and formulas (3–4 days)
+**Goal:** change one number and the whole model follows.
+**Build:**
+- Variables section at the bottom of the property pane, always there, folds open and shut (kept in the browser). Add, rename and delete variables; a name is letters, digits and `_`, starting with a letter (`model_width`). A variable's value is a formula too (`inner = $model_width - 2*$wall`); a loop between variables turns the field red and changes nothing.
+- Formulas use a variable as `$name`. Typing `$` in any field lists matching variables under it; arrows pick, Tab or Enter fills in the name.
+- A shape field keeps what you typed unless it is a plain number: `$model_width/2 + 5` stays in the field, its result shows at the right of the field (`= 45`). The pane grows from 288 to 320 px for it. `+10`, `*2` and `50%` work on the current value, so they are applied once and the field shows the number. A formula with an unknown name or a typo turns the field red with the reason and changes nothing; Esc goes back.
+- Changing a variable recomputes every formula that uses it, in one undo step. Sizes, turns and edge radius are set before positions, so a position formula holds after a size change (D14).
+- The Move tool, dragging a field sideways and arrow keys set a plain number: the formula of that field is replaced, and undo brings it back. Renaming a variable rewrites the formulas that use it; deleting one turns each of those formulas into its current number (D19).
+- Position fields of a group or of several layers take formulas and variables, applied once: groups store no position of their own.
+- Copy and paste keep formulas. Older saves load with no variables and no formulas.
+- The Raspberry Pi 4 case template is built on `$wall`, `$clearance`, `$board_width` and `$board_depth`: a thicker wall or a larger clearance resizes the walls and moves the openings with them.
+
+**Your check:**
+1. Variables → add `model_width` = 80 and `wall` = 2.
+2. Add a box; set Width to `$model_width` and Depth to `$model_width / 2`: both fields keep the formula and show `= 80` and `= 40`.
+3. Add a cylinder, make it a hole, set its Position X to `$model_width/2 - $wall - 5`.
+4. Change `model_width` to 100: the box grows and the hole follows. Ctrl+Z: both go back in one step.
+5. Drag the hole's Position X field sideways: it becomes a plain number. Ctrl+Z: the formula is back.
+6. Templates → Raspberry Pi 4 case bottom; set `wall` to 3: the walls thicken outward, the board space stays 87 × 58 mm.
+
+**Exit criteria:** one variable change reshapes the model in one undo step, and no field loses what you typed.
+**Not included:** formulas reading another shape's size (`$Lid.width`), functions (`min`, `round`), unit conversion.
+
 ### M6: Polish + first outside users (3–5 days)
 **Build:** work through the polish list, add 3 templates (case, Gridfinity bin, bracket), and a 60-second onboarding.
 **Check:** 3 web-dev friends try it with no instructions and you watch silently. Note where they get stuck.
@@ -294,6 +319,7 @@ Only reopened with new evidence (see rule 4).
 | D16 | A third role, Clip: printed like a solid, and trims the other solids of its group to its inside; clips of one group join, outer groups' clips add up | You asked to keep only what is on a dome; the dome must stay part of the print. Figma's mask hides its own shape, so the name is Clip | 2026-12-06 |
 | D17 | Export one object per top-level layer, its solids fused in the kernel and meshed finer than on screen, vertices shared; 3MF centred on the bed; no nozzle setting until something uses it | Slicers treat overlapping shells in one file unpredictably and flag unshared corners as errors; one object per part is how slicers arrange plates | 2026-12-06 |
 | D18 | Manifold (mesh booleans) is the kernel instead of OpenCascade. A rounded box is the hull of a ball in each corner, a rounded cylinder a rounded rectangle spun round its axis; curves are straight segments within 0.1% of a shape's size on screen and 0.01 mm in export. OpenCascade comes back only on demand, in its own worker, for exact rounding or hollowing of a group and STEP import (parking lot) | Your 9-shape dome model took 1.9 s per cut with OpenCascade and 18 ms with Manifold; a 23 MB download becomes 0.5 MB. Lost: STEP export, rounding edges made by a cut, exact circles (below what a printer resolves) | 2026-12-06 |
+| D19 | Variables live in the document and are written `$name` in formulas. A shape field stores the formula it was given next to its number; plain numbers and `+10`, `*2`, `50%` store none. Direct edits (Move tool, dragging a field, arrow keys) replace a field's formula; deleting a variable turns its uses into numbers | You asked to change one variable and have the model follow. Keeping the numbers means the kernel, viewport and export stay as they are; `$` starts suggestions and can't clash with units like `mm`; Figma also drops a field's variable when you edit the field directly | 2026-12-06 |
 
 ---
 
@@ -309,7 +335,7 @@ New ideas go here and stay here until "After M6".
 - AI: "make a case for this board"
 - Share model via URL
 - Gridfinity generator
-- Variables and expressions in fields (`wall = 2`, `width + 2*wall`)
+- ~~Variables and expressions in fields~~ → M5.1
 - Components with props (Figma-style reusable parts)
 - Hole presets (M2.5 / M3 clearance, heat-set inserts, press-fit)
 - Printability checks (overhangs, thin walls)

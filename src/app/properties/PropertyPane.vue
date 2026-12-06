@@ -2,11 +2,21 @@
 import { computed } from 'vue'
 
 import type { Command } from '../../document/commands'
+import { evaluateExpression } from '../../document/formulas/expression'
+import { readValues } from '../../document/formulas/shapeFormulas'
 import { listWithin, measureBounds } from '../../document/tree'
-import type { Axis, Doc, Id, Role, Vec3 } from '../../document/types'
+import type {
+  Axis,
+  Doc,
+  FormulaField,
+  Id,
+  Role,
+  Vec3,
+} from '../../document/types'
 import type { AxisGuide } from '../../viewport/moveTool'
 import NumberField from './NumberField.vue'
 import RoleSwitch from './RoleSwitch.vue'
+import VariablesSection from './VariablesSection.vue'
 
 type Field = {
   label: string
@@ -19,10 +29,15 @@ type Field = {
   percentOf: number | undefined
   /** The command that sets this field to `value`; the same one previews and keeps it. */
   createCommand: (value: number) => Command
+  /** What the field keeps, and the command keeping a new one; a group's position keeps none. */
+  formula: string | undefined
+  createFormulaCommand: ((text: string) => Command) | undefined
 }
 
 const axes: Axis[] = [0, 1, 2]
 const axisLabels = ['X', 'Y', 'Z']
+const positionNames: FormulaField[] = ['x', 'y', 'z']
+const turnNames: FormulaField[] = ['turnX', 'turnY', 'turnZ']
 
 const props = defineProps<{
   doc: Doc
@@ -64,23 +79,29 @@ const role = computed((): Role | 'mixed' | undefined => {
   const [only] = roles
   return roles.size > 1 ? 'mixed' : only
 })
+const values = computed(() => readValues(props.doc))
+const names = computed(() => props.doc.variables.map(({ name }) => name))
 
 const positionFields = computed((): Field[] => {
   const bounds = measureBounds(props.doc, props.selection)
   if (bounds === undefined) return []
   const ids = [...props.selection]
-  return axes.map(axis => ({
-    label: axisLabels[axis] ?? '',
-    name: `Position ${axisLabels[axis]}`,
-    value: bounds.anchor[axis] + (props.moveOffset?.[axis] ?? 0),
-    unit: 'mm',
-    guide: { axis, isAlongShape: false },
-    percentOf: bounds.size[axis],
-    createCommand: value => ({
-      type: 'setPosition',
-      payload: { ids, axis, value },
-    }),
-  }))
+  return axes.map(axis => {
+    const offset = props.moveOffset?.[axis] ?? 0
+    return {
+      label: axisLabels[axis] ?? '',
+      name: `Position ${axisLabels[axis]}`,
+      value: bounds.anchor[axis] + offset,
+      unit: 'mm',
+      guide: { axis, isAlongShape: false },
+      percentOf: bounds.size[axis],
+      createCommand: value => ({
+        type: 'setPosition',
+        payload: { ids, axis, value },
+      }),
+      ...createFormula(positionNames[axis], offset === 0),
+    }
+  })
 })
 
 // A sphere's radius runs every way, so it has no axis to show. The document keeps diameters; the
@@ -92,6 +113,7 @@ const sizeFields = computed((): Field[] => {
     label: string,
     name: string,
     axis: Axis,
+    field: FormulaField,
     share = 1,
   ): Field => ({
     label,
@@ -104,14 +126,19 @@ const sizeFields = computed((): Field[] => {
       type: 'setSize',
       payload: { id, axis, value: value / share },
     }),
+    ...createFormula(field),
   })
-  if (primitive === 'sphere') return [createField('R', 'Radius', 0, 0.5)]
+  if (primitive === 'sphere')
+    return [createField('R', 'Radius', 0, 'radius', 0.5)]
   if (primitive === 'cylinder')
-    return [createField('R', 'Radius', 0, 0.5), createField('H', 'Height', 2)]
+    return [
+      createField('R', 'Radius', 0, 'radius', 0.5),
+      createField('H', 'Height', 2, 'height'),
+    ]
   return [
-    createField('W', 'Width', 0),
-    createField('D', 'Depth', 1),
-    createField('H', 'Height', 2),
+    createField('W', 'Width', 0, 'width'),
+    createField('D', 'Depth', 1, 'depth'),
+    createField('H', 'Height', 2, 'height'),
   ]
 })
 
@@ -129,6 +156,7 @@ const rotationFields = computed((): Field[] => {
       type: 'setRotation',
       payload: { id, axis, value },
     }),
+    ...createFormula(turnNames[axis]),
   }))
 })
 
@@ -147,6 +175,7 @@ const edgeFields = computed((): Field[] => {
         type: 'setEdgeRadius',
         payload: { id, radius },
       }),
+      ...createFormula('edgeRadius'),
     },
   ]
 })
@@ -159,6 +188,38 @@ const sections = computed(() =>
     { title: 'Edge radius', fields: edgeFields.value },
   ].filter(section => section.fields.length > 0),
 )
+
+/** A lone shape's field keeps its formula; a group or several layers take one once, as a number. */
+function createFormula(
+  field: FormulaField | undefined,
+  isShown = true,
+): Pick<Field, 'formula' | 'createFormulaCommand'> {
+  const id = shape.value?.id
+  if (id === undefined || field === undefined)
+    return { formula: undefined, createFormulaCommand: undefined }
+  return {
+    formula: isShown ? shape.value?.formulas[field] : undefined,
+    createFormulaCommand: text => ({
+      type: 'setFormula',
+      payload: { id, field, text },
+    }),
+  }
+}
+
+function evaluateField(field: Field, text: string) {
+  return evaluateExpression(text, {
+    values: values.value,
+    current: field.value,
+    percentOf: field.percentOf,
+  })
+}
+
+function changeFormula(field: Field, text: string, value: number) {
+  emit(
+    'change',
+    field.createFormulaCommand?.(text) ?? field.createCommand(value),
+  )
+}
 </script>
 
 <template>
@@ -194,16 +255,19 @@ const sections = computed(() =>
         <div class="flex flex-col gap-1.5">
           <NumberField
             v-for="field in section.fields"
-            :key="field.name"
+            :key="`${selection.join()} ${field.name}`"
             :label="field.label"
             :name="field.name"
             :value="field.value"
+            :formula="field.formula"
             :unit="field.unit"
             :axis="field.guide?.axis"
-            :percent-of="field.percentOf"
             :disabled="!canEdit"
+            :evaluate="text => evaluateField(field, text)"
+            :names="names"
             @preview="value => emit('preview', field.createCommand(value))"
             @change="value => emit('change', field.createCommand(value))"
+            @change-formula="(text, value) => changeFormula(field, text, value)"
             @cancel="emit('preview', undefined)"
             @hover="
               isHovered => emit('showAxis', isHovered ? field.guide : undefined)
@@ -212,5 +276,12 @@ const sections = computed(() =>
         </div>
       </div>
     </template>
+    <VariablesSection
+      class="mt-auto border-t border-border pt-3"
+      :doc="doc"
+      :can-edit="canEdit"
+      @change="command => emit('change', command)"
+      @preview="command => emit('preview', command)"
+    />
   </section>
 </template>

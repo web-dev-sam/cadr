@@ -125,7 +125,12 @@ function previewProperty(command: Command | undefined) {
 // A typed or dragged position moves the shape at once, so the camera goes along, as it does after
 // a move; it waits a tick for the viewport to show the new document. Undefined is a cancelled drag.
 async function followPosition(command: Command | undefined) {
-  if (command !== undefined && command.type !== 'setPosition') return
+  const isPosition =
+    command === undefined ||
+    command.type === 'setPosition' ||
+    (command.type === 'setFormula' &&
+      ['x', 'y', 'z'].includes(command.payload.field))
+  if (!isPosition) return
   await nextTick()
   viewport.followSelection()
 }
@@ -204,7 +209,7 @@ async function followPosition(command: Command | undefined) {
       />
     </div>
     <PropertyPane
-      class="w-72 shrink-0"
+      class="w-80 shrink-0"
       :doc="doc"
       :selection="selection"
       :move-offset="mode === 'move' ? moveOffset : undefined"

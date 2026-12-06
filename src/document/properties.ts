@@ -56,6 +56,7 @@ export const addShape = (
     rotation: [0, 0, 0],
     edgeRadius: 0,
     role: 'solid',
+    formulas: {},
   }
   doc.root.unshift(id)
 }

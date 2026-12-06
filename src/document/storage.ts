@@ -1,5 +1,7 @@
+import { formulaFields } from './formulas/shapeFormulas'
+import { checkName } from './formulas/variables'
 import { measureHalfExtents } from './tree'
-import type { Doc, Id, Layer, ShapeLayer, Vec3 } from './types'
+import type { Doc, Id, Layer, ShapeLayer, Variable, Vec3 } from './types'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -32,6 +34,31 @@ const readAnchor = (
   return [bottom[0], bottom[1], Math.round(lowest * 1000) / 1000]
 }
 
+const readFormulas = (value: unknown): ShapeLayer['formulas'] | undefined => {
+  if (!isRecord(value)) return undefined
+  const formulas: ShapeLayer['formulas'] = {}
+  for (const field of formulaFields) {
+    const text = value[field]
+    if (typeof text === 'string') formulas[field] = text
+  }
+  return formulas
+}
+
+const readVariables = (value: unknown): Variable[] | undefined => {
+  if (!Array.isArray(value)) return undefined
+  const variables: Variable[] = []
+  for (const item of value) {
+    if (!isRecord(item)) return undefined
+    const { name, formula, value: number } = item
+    if (typeof name !== 'string' || typeof formula !== 'string')
+      return undefined
+    if (typeof number !== 'number' || !Number.isFinite(number)) return undefined
+    if (checkName(variables, name) !== undefined) return undefined
+    variables.push({ name, formula, value: number })
+  }
+  return variables
+}
+
 const readLayer = (value: unknown): Layer | undefined => {
   if (!isRecord(value)) return undefined
   const { id, kind, name, hidden } = value
@@ -47,7 +74,8 @@ const readLayer = (value: unknown): Layer | undefined => {
   if (!isVec3(rotation) || typeof edgeRadius !== 'number') return undefined
   if (role !== 'solid' && role !== 'hole' && role !== 'clip') return undefined
   const anchor = readAnchor(value, { primitive, size, rotation, edgeRadius })
-  if (anchor === undefined) return undefined
+  const formulas = readFormulas(value.formulas ?? {})
+  if (anchor === undefined || formulas === undefined) return undefined
   return {
     id,
     kind,
@@ -59,6 +87,7 @@ const readLayer = (value: unknown): Layer | undefined => {
     rotation,
     edgeRadius,
     role,
+    formulas,
   }
 }
 
@@ -84,14 +113,16 @@ export const readDocument = (text: string): Doc | undefined => {
     return undefined
   }
   if (!isRecord(parsed)) return undefined
-  const { nodes, root } = parsed
-  if (!isRecord(nodes) || !isIdList(root)) return undefined
+  const { nodes, root, variables: saved = [] } = parsed
+  const variables = readVariables(saved)
+  if (!isRecord(nodes) || !isIdList(root) || variables === undefined)
+    return undefined
   const layers: Record<Id, Layer> = {}
   for (const [id, value] of Object.entries(nodes)) {
     const layer = readLayer(value)
     if (layer?.id !== id) return undefined
     layers[id] = layer
   }
-  const doc = { nodes: layers, root }
+  const doc = { nodes: layers, root, variables }
   return isWholeTree(doc) ? doc : undefined
 }

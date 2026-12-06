@@ -1,3 +1,12 @@
+import { releaseFormulas, setFormula } from './formulas/shapeFormulas'
+import {
+  addVariable,
+  collectVariables,
+  deleteVariable,
+  pasteVariables,
+  renameVariable,
+  setVariable,
+} from './formulas/variables'
 import {
   addShape,
   moveShapes,
@@ -10,7 +19,16 @@ import {
   setSize,
 } from './properties'
 import { findParent, listChildren, listInTreeOrder, listWithin } from './tree'
-import type { Axis, Doc, Id, Layer, Primitive, Role, Vec3 } from './types'
+import type {
+  Axis,
+  Doc,
+  FormulaField,
+  Id,
+  Layer,
+  Primitive,
+  Role,
+  Vec3,
+} from './types'
 
 export type DropPlace = 'before' | 'after' | 'inside'
 
@@ -29,6 +47,14 @@ export type Command =
   | { type: 'ungroup'; payload: { ids: Id[] } }
   | { type: 'reorder'; payload: { ids: Id[]; target: Id; place: DropPlace } }
   | { type: 'paste'; payload: { clip: Doc; parent: Id | undefined } }
+  | {
+      type: 'setFormula'
+      payload: { id: Id; field: FormulaField; text: string }
+    }
+  | { type: 'addVariable'; payload: { name: string; formula: string } }
+  | { type: 'setVariable'; payload: { name: string; formula: string } }
+  | { type: 'renameVariable'; payload: { name: string; newName: string } }
+  | { type: 'deleteVariable'; payload: { name: string } }
 
 /** The given layers minus those inside another of them, in tree order: they go along with it. */
 const listOutermost = (doc: Doc, ids: readonly Id[]): Id[] => {
@@ -95,18 +121,23 @@ const reorderLayers = (doc: Doc, ids: Id[], target: Id, place: DropPlace) => {
   siblings.splice(index, 0, ...moving)
 }
 
-/** The layers in `ids` with everything inside them, as a document of their own that later edits leave alone. */
+/** The layers in `ids` with everything inside them and the variables their formulas use, as a document of their own that later edits leave alone. */
 export const copyLayers = (doc: Doc, ids: readonly Id[]): Doc => {
   const root = listOutermost(doc, ids)
-  const nodes = Object.fromEntries(
-    root
-      .flatMap(id => listWithin(doc, id))
-      .flatMap(id => {
-        const layer = doc.nodes[id]
-        return layer === undefined ? [] : [[id, structuredClone(layer)]]
-      }),
+  const layers = root
+    .flatMap(id => listWithin(doc, id))
+    .flatMap(id => {
+      const layer = doc.nodes[id]
+      return layer === undefined ? [] : [structuredClone(layer)]
+    })
+  const formulas = layers.flatMap(layer =>
+    layer.kind === 'shape' ? Object.values(layer.formulas) : [],
   )
-  return { nodes, root }
+  return {
+    nodes: Object.fromEntries(layers.map(layer => [layer.id, layer])),
+    root,
+    variables: collectVariables(doc.variables, formulas),
+  }
 }
 
 /** `clip` with a fresh id for every layer, so it can be pasted more than once. */
@@ -123,7 +154,7 @@ export const renewIds = (clip: Doc, createId: () => Id): Doc => {
       return [id, renewed]
     }),
   )
-  return { nodes, root: clip.root.map(swap) }
+  return { nodes, root: clip.root.map(swap), variables: clip.variables }
 }
 
 /** Adds the copied layers at the end of `parent`, the top level without one; the outermost are numbered on ("X" becomes "X 1"). */
@@ -136,6 +167,7 @@ const pasteLayers = (doc: Doc, clip: Doc, parent: Id | undefined) => {
     if (layer !== undefined) layer.name = nameCopy(doc, layer.name)
   }
   listChildren(doc, parent).push(...clip.root)
+  pasteVariables(doc, clip.variables, clip.root)
 }
 
 const changeLayer = (doc: Doc, command: Command) => {
@@ -145,6 +177,20 @@ const changeLayer = (doc: Doc, command: Command) => {
   if (command.type === 'setHidden') layer.hidden = command.payload.hidden
   else if (command.payload.name.trim() !== '')
     layer.name = command.payload.name.trim()
+}
+
+const changeFormulas = (doc: Doc, command: Command) => {
+  const { type, payload } = command
+  if (type === 'setFormula')
+    setFormula(doc, payload.id, payload.field, payload.text)
+  else if (type === 'addVariable')
+    addVariable(doc, payload.name, payload.formula)
+  else if (type === 'setVariable')
+    setVariable(doc, payload.name, payload.formula)
+  else if (type === 'renameVariable')
+    renameVariable(doc, payload.name, payload.newName)
+  else if (type === 'deleteVariable') deleteVariable(doc, payload.name)
+  else changeLayer(doc, command)
 }
 
 const changeDocument = (doc: Doc, command: Command) => {
@@ -167,12 +213,13 @@ const changeDocument = (doc: Doc, command: Command) => {
   else if (type === 'reorder')
     reorderLayers(doc, payload.ids, payload.target, payload.place)
   else if (type === 'paste') pasteLayers(doc, payload.clip, payload.parent)
-  else changeLayer(doc, command)
+  else changeFormulas(doc, command)
 }
 
 /** The document after `command`; the one passed in is left as it was. */
 export const applyCommand = (doc: Doc, command: Command): Doc => {
   const draft = structuredClone(doc)
   changeDocument(draft, command)
+  releaseFormulas(draft, command)
   return draft
 }

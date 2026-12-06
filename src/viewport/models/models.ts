@@ -104,7 +104,7 @@ export const createModels = () => {
   const objects = new Map<Id, Object3D>()
   const ids = new WeakMap<Object3D, Id>()
   let geometries = new Map<Id, BuiltGeometry>()
-  let doc: Doc = { nodes: {}, root: [] }
+  let doc: Doc = { nodes: {}, root: [], variables: [] }
   let selection: readonly Id[] = []
   let isEditing = false
   let inspected: Id | undefined

@@ -1,29 +1,40 @@
-import type { Doc, Id, Layer, Primitive, Role, Vec3 } from '../document/types'
+import {
+  applyShapeFormulas,
+  readValues,
+} from '../document/formulas/shapeFormulas'
+import { setEdgeRadius } from '../document/properties'
+import type {
+  Doc,
+  Id,
+  Layer,
+  Primitive,
+  Role,
+  ShapeLayer,
+  Variable,
+  Vec3,
+} from '../document/types'
 
 /** A layer followed by everything inside it. */
 type Subtree = Layer[]
 
 // From the Raspberry Pi 4 mechanical drawing: an 85 × 56 mm board, centred on the plate, with M2.5
 // holes 3.5 mm in from the end away from the network and USB ports, 58 and 49 mm apart.
-const floor = 2
-const wall = 2
-const clearance = 1
-const standoffHeight = 3
-const boardThickness = 1.5
-const wallAboveBoard = 5
-const board: Vec3 = [85, 56, boardThickness]
-const boardTop = floor + standoffHeight + boardThickness
-const outer: Vec3 = [
-  board[0] + 2 * (clearance + wall),
-  board[1] + 2 * (clearance + wall),
-  boardTop + wallAboveBoard,
+const variables: Variable[] = [
+  { name: 'wall', formula: '2', value: 2 },
+  { name: 'clearance', formula: '1', value: 1 },
+  { name: 'board_width', formula: '85', value: 85 },
+  { name: 'board_depth', formula: '56', value: 56 },
 ]
-const holeXs = [-board[0] / 2 + 3.5, -board[0] / 2 + 61.5]
-const holeYs = [-board[1] / 2 + 3.5, board[1] / 2 - 3.5]
-const frontWallY = -outer[1] / 2 + wall / 2
-const sideWallX = outer[0] / 2 - wall / 2
-const notchDepth = 6
-const notchHeight = outer[2] - boardTop
+const floor = 2
+const standoffHeight = 3
+const boardTop = floor + standoffHeight + 1.5
+const outerHeight = boardTop + 5
+const notchHeight = outerHeight - boardTop
+const notchDepth = '$wall + 4'
+const leftEnd = '-$board_width/2'
+const frontEnd = '-$board_depth/2'
+const frontWall = `${frontEnd} - $clearance - $wall/2`
+const sideWall = '$board_width/2 + $clearance + $wall/2'
 
 // Ports along the long side, centred this far from the board's left end, then along the right end.
 const frontPorts: [string, number, number][] = [
@@ -37,13 +48,17 @@ const sidePorts: [string, number, number][] = [
   ['USB 3.0', 27, 15],
   ['Ethernet', 45.75, 17],
 ]
+const holeXs = [`${leftEnd} + 3.5`, `${leftEnd} + 61.5`]
+const holeYs = [`${frontEnd} + 3.5`, '$board_depth/2 - 3.5']
+const corners = holeXs.flatMap(x => holeYs.map(y => ({ x, y })))
 
 const createShape = (
   id: Id,
   name: string,
   primitive: Primitive,
   size: Vec3,
-  anchor: Vec3,
+  bottom: number,
+  formulas: ShapeLayer['formulas'],
   role: Role = 'solid',
 ): Subtree => [
   {
@@ -53,10 +68,11 @@ const createShape = (
     hidden: false,
     primitive,
     size,
-    anchor,
+    anchor: [0, 0, bottom],
     rotation: [0, 0, 0],
     edgeRadius: 0,
     role,
+    formulas,
   },
 ]
 
@@ -73,14 +89,15 @@ const createGroup = (id: Id, name: string, children: Subtree[]): Subtree => [
   ...children.flat(),
 ]
 
-const ports = [
+const createPorts = () => [
   ...frontPorts.map(([name, along, width], index) =>
     createShape(
       `front-port-${index}`,
       name,
       'box',
-      [width, notchDepth, notchHeight],
-      [-board[0] / 2 + along, frontWallY, boardTop],
+      [width, 1, notchHeight],
+      boardTop,
+      { depth: notchDepth, x: `${leftEnd} + ${along}`, y: frontWall },
       'hole',
     ),
   ),
@@ -89,8 +106,9 @@ const ports = [
       `side-port-${index}`,
       name,
       'box',
-      [notchDepth, width, notchHeight],
-      [sideWallX, -board[1] / 2 + along, boardTop],
+      [1, width, notchHeight],
+      boardTop,
+      { width: notchDepth, x: sideWall, y: `${frontEnd} + ${along}` },
       'hole',
     ),
   ),
@@ -98,63 +116,74 @@ const ports = [
     'micro-sd',
     'microSD card',
     'box',
-    [notchDepth, 13, boardTop - floor],
-    [-sideWallX, 0, floor],
+    [1, 13, boardTop - floor],
+    floor,
+    { width: notchDepth, x: `-(${sideWall})` },
     'hole',
   ),
 ]
 
-const corners = holeXs.flatMap(x => holeYs.map((y): Vec3 => [x, y, floor]))
-
-const walls = createShape('walls', 'Walls', 'box', outer, [0, 0, 0]).map(
-  layer => (layer.kind === 'shape' ? { ...layer, edgeRadius: 1 } : layer),
-)
-
-const layers = createGroup('case', 'Raspberry Pi 4 case', [
-  createGroup('shell', 'Shell', [
-    walls,
-    createShape(
-      'inside',
-      'Inside',
-      'box',
-      [outer[0] - 2 * wall, outer[1] - 2 * wall, outer[2] - floor],
-      [0, 0, floor],
-      'hole',
-    ),
-    createGroup('ports', 'Ports', ports),
-  ]),
-  createGroup(
-    'standoffs',
-    'Standoffs',
-    corners.map((corner, index) =>
+const createLayers = () =>
+  createGroup('case', 'Raspberry Pi 4 case', [
+    createGroup('shell', 'Shell', [
+      createShape('walls', 'Walls', 'box', [1, 1, outerHeight], 0, {
+        width: '$board_width + 2*($clearance + $wall)',
+        depth: '$board_depth + 2*($clearance + $wall)',
+      }),
       createShape(
-        `standoff-${index}`,
-        `Standoff ${index + 1}`,
-        'cylinder',
-        [6, 6, standoffHeight],
-        corner,
-      ),
-    ),
-  ),
-  // 2.2 mm takes an M2.5 screw cut into the plastic; widen to about 3.6 mm for heat-set inserts.
-  createGroup(
-    'screw-holes',
-    'Screw holes',
-    corners.map(([x, y], index) =>
-      createShape(
-        `screw-${index}`,
-        `Screw hole ${index + 1}`,
-        'cylinder',
-        [2.2, 2.2, standoffHeight + 1],
-        [x, y, floor - 1],
+        'inside',
+        'Inside',
+        'box',
+        [1, 1, outerHeight - floor],
+        floor,
+        {
+          width: '$board_width + 2*$clearance',
+          depth: '$board_depth + 2*$clearance',
+        },
         'hole',
       ),
+      createGroup('ports', 'Ports', createPorts()),
+    ]),
+    createGroup(
+      'standoffs',
+      'Standoffs',
+      corners.map((corner, index) =>
+        createShape(
+          `standoff-${index}`,
+          `Standoff ${index + 1}`,
+          'cylinder',
+          [6, 6, standoffHeight],
+          floor,
+          { ...corner },
+        ),
+      ),
     ),
-  ),
-])
+    // 2.2 mm takes an M2.5 screw cut into the plastic; widen to about 3.6 mm for heat-set inserts.
+    createGroup(
+      'screw-holes',
+      'Screw holes',
+      corners.map((corner, index) =>
+        createShape(
+          `screw-${index}`,
+          `Screw hole ${index + 1}`,
+          'cylinder',
+          [2.2, 2.2, standoffHeight + 1],
+          floor - 1,
+          { ...corner },
+          'hole',
+        ),
+      ),
+    ),
+  ])
 
-/** The bottom of a case for a Raspberry Pi 4, built from boxes, cylinders and holes. */
-export const createRaspberryPi4Case = (): Doc => ({
-  nodes: Object.fromEntries(layers.map(layer => [layer.id, layer])),
-  root: ['case'],
-})
+/** The bottom of a case for a Raspberry Pi 4 on four variables; the walls are rounded once they have their size. */
+export const createRaspberryPi4Case = (): Doc => {
+  const doc: Doc = {
+    nodes: Object.fromEntries(createLayers().map(layer => [layer.id, layer])),
+    root: ['case'],
+    variables: structuredClone(variables),
+  }
+  applyShapeFormulas(doc, readValues(doc))
+  setEdgeRadius(doc, 'walls', 1)
+  return doc
+}
