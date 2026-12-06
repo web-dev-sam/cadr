@@ -47,7 +47,7 @@ export type Viewport = {
   showSelection: (ids: readonly Id[], isEditing: boolean) => void
   resize: (width: number, height: number) => void
   focusAll: () => void
-  /** Slides the camera to the layer, keeping its angle and zoom. */
+  /** Slides the camera to the layer, keeping its angle and zoom; a layer still being built is followed once it shows. */
   focusLayer: (id: Id) => void
   frameSelection: () => void
   /** Slides the camera along with the selection after it moved, keeping its angle and zoom. */
@@ -107,6 +107,13 @@ export const createViewport = (
   let selection: readonly Id[] = []
   let moving: Id[] = []
   let hasFramed = false
+  let awaitedFocus: Id | undefined
+
+  const focusLayer = (id: Id) => {
+    const object = models.find(id)
+    awaitedFocus = object === undefined ? id : undefined
+    if (object !== undefined) navigation.follow([object])
+  }
 
   const findSelected = () =>
     selection.flatMap(id => {
@@ -195,6 +202,7 @@ export const createViewport = (
       hasFramed = true
       navigation.focus([models.root])
     }
+    if (awaitedFocus !== undefined) focusLayer(awaitedFocus)
     axisGuide.show(findSelected(), guide)
     isStale = true
   }
@@ -223,10 +231,7 @@ export const createViewport = (
       isStale = true
     },
     focusAll: () => navigation.focus([models.root]),
-    focusLayer: id => {
-      const object = models.find(id)
-      if (object !== undefined) navigation.follow([object])
-    },
+    focusLayer,
     frameSelection: () => navigation.focus(findSelected()),
     followSelection: () => navigation.follow(findSelected()),
     orbitBy: navigation.orbitBy,
