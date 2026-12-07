@@ -15,7 +15,7 @@ type Point = [number, number]
 /** How far, in mm, a shape's mesh may stray from its true surface. */
 type Tolerance = (geometry: ShapeGeometry) => number
 
-// Holes and clips grow this much every way, so a face flush with a solid's leaves no paper-thin skin.
+// Holes and intersects grow this much every way, so a face flush with a solid's leaves no paper-thin skin.
 const overshoot = 0.01
 const leastSegments = 8
 // Faces meeting at a sharper angle than this keep a hard edge; anything gentler is drawn as a curve.
@@ -160,7 +160,7 @@ export const createSolids = ({ Manifold }: ManifoldToplevel) => {
       : buildRoundedBox(size, edgeRadius, edgeSegments)
   }
 
-  /** A hole or clip in the frame of the solid it cuts, which `unturn` takes out of its turn. */
+  /** A hole or intersect in the frame of the solid it cuts, which `unturn` takes out of its turn. */
   const placeTool = (
     { geometry, rotation, offset }: Tool,
     unturn: Matrix,
@@ -176,10 +176,10 @@ export const createSolids = ({ Manifold }: ManifoldToplevel) => {
   }
 
   const buildPart = (
-    { geometry, rotation, holes, clips }: MeshRequest,
+    { geometry, rotation, holes, intersects }: MeshRequest,
     tolerance: Tolerance,
   ) => {
-    if (clips.some(level => level.length === 0)) return undefined
+    if (intersects.some(level => level.length === 0)) return undefined
     const unturn = transposeMatrix(createTurnMatrix(rotation))
     const solid = buildShape(geometry, tolerance(geometry))
     const cutters = holes.map(hole => placeTool(hole, unturn, tolerance))
@@ -190,9 +190,9 @@ export const createSolids = ({ Manifold }: ManifoldToplevel) => {
             [solid, ...cutters],
             Manifold.difference([solid, ...cutters]),
           )
-    return clips.reduce((part, level) => {
+    return intersects.reduce((part, level) => {
       const region = joinShapes(
-        level.map(clip => placeTool(clip, unturn, tolerance)),
+        level.map(intersect => placeTool(intersect, unturn, tolerance)),
       )
       return replaceShapes([part, region], part.intersect(region))
     }, cut)

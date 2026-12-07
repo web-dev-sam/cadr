@@ -1,17 +1,15 @@
 <script setup lang="ts">
 import { computed, useTemplateRef, watch } from 'vue'
-
-import {
-  Box,
-  ChevronDown,
-  ChevronRight,
-  Circle,
-  Crop,
-  Cylinder,
-  Eye,
-  EyeOff,
-  Group,
-} from '@lucide/vue'
+import IntersectIcon from '~icons/gis/intersection'
+import HoleIcon from '~icons/gis/sym-difference'
+import Box from '~icons/lucide/box'
+import ChevronDown from '~icons/lucide/chevron-down'
+import ChevronRight from '~icons/lucide/chevron-right'
+import Circle from '~icons/lucide/circle'
+import Cylinder from '~icons/lucide/cylinder'
+import Eye from '~icons/lucide/eye'
+import EyeOff from '~icons/lucide/eye-off'
+import Group from '~icons/lucide/group'
 
 import type { DropPlace } from '../document/commands'
 import type { Layer } from '../document/types'
@@ -95,12 +93,12 @@ function finishRenaming() {
       <ChevronDown v-else class="size-3.5" />
     </button>
     <span v-else class="w-5 shrink-0" />
-    <!-- A hole's or clip's icon is dashed, like its faint copy in the view. -->
+    <!-- A hole's or intersect's icon is dashed, like its faint copy in the view. -->
     <component
       :is="icon"
       class="size-3.5 shrink-0 text-muted-foreground"
       :class="
-        role === 'hole' || role === 'clip' ? '[stroke-dasharray:2_2]' : ''
+        role === 'hole' || role === 'intersect' ? '[stroke-dasharray:2_2]' : ''
       "
     />
     <input
@@ -130,8 +128,13 @@ function finishRenaming() {
         >, {{ role }}</span
       >
     </span>
-    <Crop
-      v-if="role === 'clip'"
+    <HoleIcon
+      v-if="role === 'hole'"
+      class="size-3 shrink-0 text-muted-foreground"
+      aria-hidden="true"
+    />
+    <IntersectIcon
+      v-else-if="role === 'intersect'"
       class="size-3 shrink-0 text-muted-foreground"
       aria-hidden="true"
     />

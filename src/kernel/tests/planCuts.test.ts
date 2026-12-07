@@ -76,7 +76,7 @@ const buildAfter = (...commands: Command[]) => {
   return built
 }
 
-/** Within half a percent: curves are straight segments, and holes and clips grow 0.01 mm every way. */
+/** Within half a percent: curves are straight segments, and holes and intersects grow 0.01 mm every way. */
 const checkVolume = (built: Built | undefined, expected: number) =>
   expect(Math.abs((built?.volume ?? Number.NaN) / expected - 1)).toBeLessThan(
     0.005,
@@ -163,17 +163,17 @@ describe('holes', () => {
   })
 })
 
-// The dome is a clip the size of the large box; the arm sticks 10 mm out of its right side.
-const clipPart = [
+// The dome is an intersect the size of the large box; the arm sticks 10 mm out of its right side.
+const intersectPart = [
   ...addBox('dome', [0, 0, 0], [80, 60, 30]),
-  setRole('dome', 'clip'),
+  setRole('dome', 'intersect'),
   ...addBox('arm', [40, 0, 0]),
   group(['dome', 'large-box', 'arm', 'small-box'], 'part'),
 ]
 
-describe('clips', () => {
+describe('intersects', () => {
   it('keeps only what of its group’s other solids is inside it, nothing of one entirely outside', () => {
-    const built = buildAfter(...clipPart)
+    const built = buildAfter(...intersectPart)
     checkVolume(built.arm, 10 * 20 * 20)
     checkVolume(built['large-box'], largeBox)
     expect(built['small-box']?.volume).toBe(0)
@@ -181,8 +181,8 @@ describe('clips', () => {
     checkVolume(built.dome, largeBox)
   })
 
-  it('trims a moved part where it now meets the clip', () => {
-    const { arm } = buildAfter(...clipPart, {
+  it('trims a moved part where it now meets the intersect', () => {
+    const { arm } = buildAfter(...intersectPart, {
       type: 'move',
       payload: { ids: ['arm'], offset: [5, 0, 0] },
     })
@@ -191,33 +191,33 @@ describe('clips', () => {
     checkVolume(arm, 5 * 20 * 20)
   })
 
-  it('keeps what is inside any clip of one group, then only what an outer group’s clip keeps too', () => {
+  it('keeps what is inside any intersect of one group, then only what an outer group’s intersect keeps too', () => {
     const built = buildAfter(
       ...addBox('left', [-30, 0, 0]),
-      setRole('left', 'clip'),
+      setRole('left', 'intersect'),
       ...addBox('right', [30, 0, 0]),
-      setRole('right', 'clip'),
+      setRole('right', 'intersect'),
       group(['large-box', 'left', 'right'], 'inner'),
       ...addBox('top', [0, 0, 10], [100, 20, 20]),
-      setRole('top', 'clip'),
+      setRole('top', 'intersect'),
       group(['inner', 'top'], 'outer'),
     )
     checkVolume(built['large-box'], 2 * 20 * 20 * 10)
   })
 
-  it('masks with every shape of a group set to Clip, trimming its parent’s group', () => {
+  it('masks with every shape of a group set to Intersect, trimming its parent’s group', () => {
     const built = buildAfter(
       ...addBox('left', [-30, 0, 0]),
       ...addBox('right', [30, 0, 0]),
       group(['left', 'right'], 'mask'),
-      setRole('mask', 'clip'),
+      setRole('mask', 'intersect'),
       group(['mask', 'large-box'], 'part'),
     )
     checkVolume(built['large-box'], 2 * 20 * 20 * 20)
   })
 
   it('trims nothing while hidden', () => {
-    const built = buildAfter(...clipPart, hide('dome'))
+    const built = buildAfter(...intersectPart, hide('dome'))
     checkVolume(built.arm, 20 * 20 * 20)
     checkVolume(built['small-box'], 40 * 25 * 12)
   })

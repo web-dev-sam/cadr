@@ -167,7 +167,7 @@ it('makes every shape inside a group a hole', () => {
 it('reads back a saved document with every role, and rejects a broken tree', () => {
   const saved = runAll(
     groupSmallParts,
-    { type: 'setRole', payload: { ids: ['peg'], role: 'clip' } },
+    { type: 'setRole', payload: { ids: ['peg'], role: 'intersect' } },
     { type: 'setRole', payload: { ids: ['small-box'], role: 'hole' } },
   )
   expect(readDocument(JSON.stringify(saved))).toEqual(saved)
@@ -181,6 +181,15 @@ it('reads back a saved document with every role, and rejects a broken tree', () 
     children: ['base'],
   }
   expect(readDocument(JSON.stringify(looped))).toBeUndefined()
+})
+
+it('reads a shape saved as a clip as an intersect', () => {
+  const doc = runAll({
+    type: 'setRole',
+    payload: { ids: ['peg'], role: 'intersect' },
+  })
+  const text = JSON.stringify(doc).replace('"intersect"', '"clip"')
+  expect(readDocument(text)).toEqual(doc)
 })
 
 describe('shape properties', () => {

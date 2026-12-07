@@ -2,7 +2,7 @@ export type Id = string
 export type Vec3 = [number, number, number]
 export type Axis = 0 | 1 | 2
 export type Primitive = 'box' | 'cylinder' | 'sphere'
-export type Role = 'solid' | 'hole' | 'clip'
+export type Role = 'solid' | 'hole' | 'intersect'
 export type FormulaField =
   | 'x'
   | 'y'

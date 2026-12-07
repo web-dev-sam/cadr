@@ -12,7 +12,7 @@ _A Figma-like 3D modeler in the browser, for web devs who 3D print. 🧊_
 ## Why does this exist?
 1. I write web apps and I 3D print. I wanted a modeler that works the way the tools I already use do: Figma's layers, groups and a property pane with exact numbers.
 2. No sketches, faces or edges to learn. That is enough to model a case or a bracket.
-3. So a model in cadr is just shapes in a layer tree. A shape is a solid, a hole that cuts its group, or a clip that keeps only what lies inside it.
+3. So a model in cadr is just shapes in a layer tree. A shape is a solid, a hole that cuts its group, or an intersect that keeps only what lies inside it.
 
 ## How it looks
 
@@ -21,7 +21,7 @@ _A Figma-like 3D modeler in the browser, for web devs who 3D print. 🧊_
 ## What works
 - Box, cylinder and sphere, added from the top bar in edit mode. A new shape lands in the plate centre and the camera slides to it.
 - Property pane for position, size, rotation and edge radius. Drag a field sideways to change it, or click and type arithmetic (`85/2+5`, `+5`, `200%`).
-- Solid / Hole / Clip. A hole cuts the solids of its group, nested groups included; a clip keeps only what lies inside it. At the top level both act on everything.
+- Solid / Hole / Intersect. A hole cuts the solids of its group, nested groups included; an intersect keeps only what lies inside it. At the top level both act on everything.
 - Layers panel like Figma's: rename, hide, delete, drag to reorder or regroup, `Cmd+G` / `Cmd+Shift+G`, copy and paste.
 - Turntable camera that orbits the focused shape, a view cube, `Shift+1` to frame everything, `Shift+2` to frame the selection.
 - Move tool (`M`) on the plane, or along an axis with `Shift`, snapping to the grid and to other shapes' sides and centres.

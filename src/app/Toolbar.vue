@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { shallowRef, useTemplateRef } from 'vue'
+import Box from '~icons/lucide/box'
+import Circle from '~icons/lucide/circle'
+import Cylinder from '~icons/lucide/cylinder'
+import LayoutTemplate from '~icons/lucide/layout-template'
 
-import { Box, Circle, Cylinder, LayoutTemplate } from '@lucide/vue'
 import { useEventListener } from '@vueuse/core'
 
 import type { Primitive } from '../document/types'

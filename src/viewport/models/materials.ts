@@ -31,7 +31,7 @@ const createMaterial = (isTool: boolean, look: Look) => {
     polygonOffset: look === 'selected' || look === 'hovered',
     polygonOffsetFactor: factor,
     polygonOffsetUnits: units,
-    // A hole or clip is a faint see-through copy: the cut shows through it, and it hides nothing behind it.
+    // A hole or intersect is a faint see-through copy: the cut shows through it, and it hides nothing behind it.
     transparent: isTool,
     opacity: isTool ? toolOpacities[look] : 1,
     depthWrite: !isTool,

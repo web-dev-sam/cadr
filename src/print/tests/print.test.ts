@@ -80,13 +80,13 @@ describe('planExport', () => {
     })
   })
 
-  it('leaves out clips', () => {
+  it('leaves out intersects', () => {
     const commands: Command[] = [
       {
         type: 'group',
         payload: { ids: ['small-box', 'peg'], groupId: 'base' },
       },
-      { type: 'setRole', payload: { ids: ['peg'], role: 'clip' } },
+      { type: 'setRole', payload: { ids: ['peg'], role: 'intersect' } },
     ]
     const doc = commands.reduce(applyCommand, createTestDocument())
     const base = planExport(doc).find(object => object.name === 'Group 1')

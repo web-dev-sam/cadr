@@ -89,8 +89,8 @@ export const listOtherBounds = (
 
 /**
  * The document as three.js objects: a Group per group, a Mesh per shape turned about its centre and
- * placed, each kept by id across changes so the camera and tools can hold on to them. Holes and clips
- * are drawn only in edit mode.
+ * placed, each kept by id across changes so the camera and tools can hold on to them. Holes and
+ * intersects are drawn only in edit mode.
  */
 export const createModels = () => {
   const root = new Group()

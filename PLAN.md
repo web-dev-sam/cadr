@@ -48,6 +48,7 @@ Go to next milestone?        go / one more round / rethink
 | Kernel threading | Web Worker + `comlink` | UI never freezes while the kernel computes |
 | Export | 3MF (own small writer, it's zipped XML via `fflate`), STL and GLB (own writers) | 3MF is what modern slicers want |
 | Tests | Vitest (document model, ops), Playwright (smoke test of demo scripts) | Demo scripts double as end-to-end tests |
+| Icons | Iconify sets (lucide, gis) through `unplugin-icons`; D22 | Any Iconify icon by name, compiled into the bundle, nothing fetched at runtime |
 | Hosting | Cloudflare Pages / Netlify preview per branch | Every milestone gets a URL |
 | Package manager | pnpm | |
 
@@ -69,8 +70,8 @@ src/
 
 ### Document model (`src/document/types.ts`; M2 has shapes without rotation, edge radius and role)
 
-No faces, edges or sketches: a model is shapes in a layer tree. A shape is solid, a hole or a clip. A hole
-cuts away what of its group's solids is inside it, a clip (itself not printed, like a Figma mask) what is
+No faces, edges or sketches: a model is shapes in a layer tree. A shape is solid, a hole or an intersect. A
+hole cuts away what of its group's solids is inside it, an intersect (itself not printed, like a Figma mask) what is
 outside it; both reach nested groups, and at the top level they act on everything.
 
 ```ts
@@ -91,7 +92,7 @@ type Layer =
       anchor: Vec3               // mm, the middle of the bottom of the box around the shape as turned: x0 y0 z0 stands it in the plate centre
       rotation: Vec3             // degrees around X, Y, Z
       edgeRadius: number         // mm, rounds every edge of the shape
-      role: 'solid' | 'hole' | 'clip'
+      role: 'solid' | 'hole' | 'intersect'
       formulas: Partial<Record<'x' | 'y' | 'z' | 'width' | 'depth' | 'height' | 'radius' | 'turnX' | 'turnY' | 'turnZ' | 'edgeRadius', string>>   // M5.1, what was typed per pane field; the numbers above hold the results
     }
   | { id: Id; kind: 'group'; name: string; hidden: boolean; children: Id[] }
@@ -99,7 +100,7 @@ type Layer =
 
 The kernel (Manifold, D18) builds each shape (primitive, edge radius) centred on the origin and
 the viewport places it; from M4 it cuts each solid by the holes of its group, and of the groups around it, that
-reach into it, and from M4.1 trims it to their clips, so every shape keeps its own mesh (D15, D16). Moving a
+reach into it, and from M4.1 trims it to their intersects, so every shape keeps its own mesh (D15, D16). Moving a
 group moves its children; groups carry no transform of their own.
 
 ---
@@ -205,26 +206,26 @@ Day estimates assume focused work. Each milestone: **Goal → Build → Your che
 **Exit criteria:** done first try; the cut always matches what the tree shows.
 **Decision point:** if re-cutting while dragging is too slow, the faint copy previews the move and the cut happens on release (how Move already works).
 
-### M4.1: Clip
+### M4.1: Intersect
 **Goal:** keep only what lies inside a shape, such as a dome.
 **Build:**
-- The switch becomes Solid / Hole / Clip. A clip is a mask (D20): not printed, and the other solids of its group, nested groups included, keep only what is inside it; a solid entirely outside disappears. Clips of one group keep what is inside any of them; a clip in an outer group trims on top of an inner one. A group of only clips is a clip of its parent's group, so setting a group to Clip masks with every shape in it; a hidden clip trims nothing (D16).
-- Holes still cut every solid they reach. In edit mode clips show as the same faint see-through copy as holes; in view mode only the trim shows. The layers panel draws a clip's icon dashed and marks it with a crop icon.
+- The switch becomes Solid / Hole / Intersect (D21). An intersect is a mask (D20): not printed, and the other solids of its group, nested groups included, keep only what is inside it; a solid entirely outside disappears. Intersects of one group keep what is inside any of them; an intersect in an outer group trims on top of an inner one. A group of only intersects is an intersect of its parent's group, so setting a group to Intersect masks with every shape in it; a hidden intersect trims nothing (D16).
+- Holes still cut every solid they reach. In edit mode intersects show as the same faint see-through copy as holes; in view mode only the trim shows. The layers panel draws an intersect's icon dashed and marks holes and intersects with their role's icon (D22).
 
 **Your check:**
-1. In your dome model, put a copy of the big sphere in the same group as the parts that stick out, and make it Clip: everything outside the sphere is gone, the copy is not drawn in view mode, the original sphere stays.
+1. In your dome model, put a copy of the big sphere in the same group as the parts that stick out, and make it Intersect: everything outside the sphere is gone, the copy is not drawn in view mode, the original sphere stays.
 2. Move a part that sticks out: the trim follows; undo brings back the old position.
-3. Hide the clip: the parts come back whole.
+3. Hide the intersect: the parts come back whole.
 
 ### M5: Print: bed, export, a real print (3–4 days)
 **Status:** built; **the print check is untested**: no printer yet. Run it when you get one or order a print.
 **Goal:** it goes from screen to printer.
 **Build:**
 - Printer picker bottom right, kept in the browser: Bambu Lab A1/P1S/X1C (default), A1 mini, Prusa MK4, Core One, MINI, Creality Ender-3/K1, Voron 2.4 350, or a custom bed width, depth and print height. No nozzle setting yet: nothing would use it before printability checks (parking lot).
-- The bed outline on the plate, centred. A printed shape reaching past the bed or below the plate turns red, measured on its cut and clipped shape, and a line bottom left says how many.
-- Export the plate as STL or 3MF (D17): one object per top-level layer, its solids cut, clipped and fused into one closed mesh; hidden layers, holes and clips stay out. The 3MF puts the plate centre on the bed centre. GLB (glTF) for Blender and other 3D apps: one named object per top-level layer, in metres with Z up once imported, so it arrives at its real size.
+- The bed outline on the plate, centred. A printed shape reaching past the bed or below the plate turns red, measured on its cut and intersected shape, and a line bottom left says how many.
+- Export the plate as STL or 3MF (D17): one object per top-level layer, its solids cut, intersected and fused into one closed mesh; hidden layers, holes and intersects stay out. The 3MF puts the plate centre on the bed centre. GLB (glTF) for Blender and other 3D apps: one named object per top-level layer, in metres with Z up once imported, so it arrives at its real size.
 - Templates menu (edit mode) with the Raspberry Pi 4 case bottom: 2 mm walls and floor, 1 mm clearance round the 85 × 56 mm board, 3 mm standoffs with 2.2 mm holes for M2.5 screws cut into the plastic, and openings for every port and the microSD card. It is inserted as a group, selected, and the camera goes to it.
-- A group's position and size count only what it prints; holes and clips count when nothing else is there.
+- A group's position and size count only what it prints; holes and intersects count when nothing else is there.
 
 **Your check without a printer:**
 1. Templates → Raspberry Pi 4 case bottom.
@@ -316,11 +317,13 @@ Only reopened with new evidence (see rule 4).
 | D13 | Document model, undo and browser save come first (M2) | Edits made before the document exists are lost on reload | 2026-12-06 |
 | D14 | A shape's position is the middle of the bottom of the box around it as turned (Tinkercad-style); sizes and turns keep that point | X 0 Y 0 always centres a shape and nothing goes below the plate; a position set before turning put a disc's middle 0.5 mm off where it was typed | 2026-12-06 |
 | D15 | Each solid is cut on its own by the holes that reach it, not fused with its group first; a group of only holes acts as one hole; hidden holes do not cut | Same look as fuse-then-cut while every shape stays its own mesh to click, hover and move, and a moved solid rebuilds alone; grouping holes to tidy the tree must not stop them cutting; the cut always matches what is drawn | 2026-12-06 |
-| D16 | A third role, Clip: ~~printed like a solid~~ (superseded by D20), and trims the other solids of its group to its inside; clips of one group join, outer groups' clips add up | You asked to keep only what is on a dome; the dome must stay part of the print. Figma's mask hides its own shape, so the name is Clip | 2026-12-06 |
+| D16 | A third role, Clip (renamed Intersect by D21): ~~printed like a solid~~ (superseded by D20), and trims the other solids of its group to its inside; clips of one group join, outer groups' clips add up | You asked to keep only what is on a dome; the dome must stay part of the print. ~~Figma's mask hides its own shape, so the name is Clip~~ (superseded by D21) | 2026-12-06 |
 | D17 | Export one object per top-level layer, its solids fused in the kernel and meshed finer than on screen, vertices shared; 3MF centred on the bed; no nozzle setting until something uses it | Slicers treat overlapping shells in one file unpredictably and flag unshared corners as errors; one object per part is how slicers arrange plates | 2026-12-06 |
 | D18 | Manifold (mesh booleans) is the kernel instead of OpenCascade. A rounded box is the hull of a ball in each corner, a rounded cylinder a rounded rectangle spun round its axis; curves are straight segments within 0.1% of a shape's size on screen and 0.01 mm in export. OpenCascade comes back only on demand, in its own worker, for exact rounding or hollowing of a group and STEP import (parking lot) | Your 9-shape dome model took 1.9 s per cut with OpenCascade and 18 ms with Manifold; a 23 MB download becomes 0.5 MB. Lost: STEP export, rounding edges made by a cut, exact circles (below what a printer resolves) | 2026-12-06 |
 | D19 | Variables live in the document and are written `$name` in formulas. A shape field stores the formula it was given next to its number; plain numbers and `+10`, `*2`, `50%` store none. Direct edits (Move tool, dragging a field, arrow keys) replace a field's formula; deleting a variable turns its uses into numbers | You asked to change one variable and have the model follow. Keeping the numbers means the kernel, viewport and export stay as they are; `$` starts suggestions and can't clash with units like `mm`; Figma also drops a field's variable when you edit the field directly | 2026-12-06 |
 | D20 | A clip is a mask: not drawn in view mode, not printed, not checked against the bed; a group of only clips is one clip of its parent's group | Using it, a clip that stays printed and a group set to Clip that masked nothing outside itself felt wrong; Figma's mask hides itself. To keep the masking shape, keep a solid copy next to the clip | 2026-12-06 |
+| D21 | Clip is renamed Intersect, in the switch, the layers panel and the saved document; documents saved with Clip read as Intersect | Your call: the name says the boolean it does. Documents saved in the browser keep their shapes' role | 2026-12-07 |
+| D22 | Icons come from Iconify sets through `unplugin-icons`: lucide for the interface, gis for the roles (Hole `gis:sym-difference`, Intersect `gis:intersection`), shown left of the switch labels and beside the layer name | Your call: the boolean diagrams say what each role does at a glance | 2026-12-07 |
 
 ---
 

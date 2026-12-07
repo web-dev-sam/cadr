@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, shallowRef, useTemplateRef } from 'vue'
+import ChevronDown from '~icons/lucide/chevron-down'
+import ChevronRight from '~icons/lucide/chevron-right'
+import Plus from '~icons/lucide/plus'
+import RemoveIcon from '~icons/lucide/x'
 
-import { ChevronDown, ChevronRight, Plus, X } from '@lucide/vue'
 import { useLocalStorage } from '@vueuse/core'
 
 import type { Command } from '../../document/commands'
@@ -179,7 +182,7 @@ function createSetCommand(name: string, formula: string): Command {
               })
             "
           >
-            <X class="size-3.5" />
+            <RemoveIcon class="size-3.5" />
           </button>
         </div>
         <p

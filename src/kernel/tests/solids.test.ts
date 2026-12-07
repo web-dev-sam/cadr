@@ -27,7 +27,7 @@ const createCylinder = (diameter: number, height: number, edgeRadius = 0) =>
   }) satisfies ShapeGeometry
 
 const createSolid = (geometry: ShapeGeometry, rotation: Vec3 = [0, 0, 0]) =>
-  ({ geometry, rotation, holes: [], clips: [] }) satisfies MeshRequest
+  ({ geometry, rotation, holes: [], intersects: [] }) satisfies MeshRequest
 
 const createTool = (
   geometry: ShapeGeometry,
@@ -108,18 +108,18 @@ describe('solids', () => {
     checkVolume(buildVolume(request), 80 * 20 * 20 - hole)
   })
 
-  it('keeps what is inside any clip of a level, and nothing when a level misses', () => {
-    const clipped: MeshRequest = {
+  it('keeps what is inside any intersect of a level, and nothing when a level misses', () => {
+    const intersected: MeshRequest = {
       ...createSolid(createBox([40, 10, 10])),
-      clips: [
+      intersects: [
         [
           createTool(createBox([10, 20, 20]), [-15, 0, 0]),
           createTool(createBox([10, 20, 20]), [15, 0, 0]),
         ],
       ],
     }
-    checkVolume(buildVolume(clipped), 2 * 10 * 10 * 10)
-    expect(buildVolume({ ...clipped, clips: [[]] })).toBe(0)
+    checkVolume(buildVolume(intersected), 2 * 10 * 10 * 10)
+    expect(buildVolume({ ...intersected, intersects: [[]] })).toBe(0)
   })
 
   it('places each part of a print on the plate and joins them', () => {

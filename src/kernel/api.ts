@@ -13,14 +13,14 @@ export type ShapeGeometry = Pick<
   'primitive' | 'size' | 'edgeRadius'
 >
 
-/** A hole or clip placed for a solid: how it is turned, and its centre from the solid's along the world axes. */
+/** A hole or intersect placed for a solid: how it is turned, and its centre from the solid's along the world axes. */
 export type Tool = { geometry: ShapeGeometry; rotation: Vec3; offset: Vec3 }
 
 export type MeshRequest = {
   geometry: ShapeGeometry
   rotation: Vec3
   holes: Tool[]
-  clips: Tool[][]
+  intersects: Tool[][]
 }
 
 export type PrintPart = { request: MeshRequest; rotation: Vec3; centre: Vec3 }

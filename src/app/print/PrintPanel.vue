@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-
-import { Download, Printer as PrinterIcon } from '@lucide/vue'
+import Download from '~icons/lucide/download'
+import PrinterIcon from '~icons/lucide/printer'
 
 import type { Axis, Vec3 } from '../../document/types'
 import { customPrinterName, printers } from '../../print/printers'

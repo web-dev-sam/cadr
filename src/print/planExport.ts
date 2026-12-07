@@ -13,7 +13,7 @@ const listPrinted = (doc: Doc, id: Id): ShapeLayer[] => {
   return layer.role === 'solid' ? [layer] : []
 }
 
-/** One object per top-level layer that prints anything: its solids as cut, clipped and placed. */
+/** One object per top-level layer that prints anything: its solids as cut, intersected and placed. */
 export const planExport = (doc: Doc): PrintObject[] => {
   const requests = planCuts(doc)
   return doc.root.flatMap(id => {

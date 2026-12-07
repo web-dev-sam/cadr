@@ -80,7 +80,7 @@ export const measureHalfExtents = ({
   return [measureAlong(rowX), measureAlong(rowY), measureAlong(rowZ)]
 }
 
-/** The bottom middle and size of the box round what `ids` print as turned; holes and clips only when nothing else. */
+/** The bottom middle and size of the box round what `ids` print as turned; holes and intersects only when nothing else. */
 export const measureBounds = (
   doc: Doc,
   ids: readonly Id[],
