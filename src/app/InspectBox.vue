@@ -3,8 +3,9 @@ import { computed, useTemplateRef } from 'vue'
 
 import { useElementSize, useParentElement } from '@vueuse/core'
 
+import { shapeKinds } from '../document/shapes/kinds'
 import { measureBounds } from '../document/tree'
-import type { Axis, Doc, Primitive, ShapeLayer } from '../document/types'
+import type { Doc, ShapeLayer } from '../document/types'
 import type { Inspected } from '../viewport/createViewport'
 
 type Item = { label: string; colour: string; value: number }
@@ -12,21 +13,6 @@ type Item = { label: string; colour: string; value: number }
 const cursorGap = 14
 const axisColours = ['text-axis-x', 'text-axis-y', 'text-axis-z']
 const axisLabels = ['X', 'Y', 'Z']
-const sizeFields: Record<
-  Primitive,
-  { label: string; axis: Axis; share: number }[]
-> = {
-  box: [
-    { label: 'W', axis: 0, share: 1 },
-    { label: 'D', axis: 1, share: 1 },
-    { label: 'H', axis: 2, share: 1 },
-  ],
-  cylinder: [
-    { label: 'R', axis: 0, share: 0.5 },
-    { label: 'H', axis: 2, share: 1 },
-  ],
-  sphere: [{ label: 'R', axis: 0, share: 0.5 }],
-}
 
 const props = defineProps<{ doc: Doc; inspected: Inspected }>()
 
@@ -41,9 +27,22 @@ const layer = computed(() => props.doc.nodes[props.inspected.id])
 const sections = computed(() => {
   const anchor = measureBounds(props.doc, [props.inspected.id])?.anchor
   const shape = layer.value?.kind === 'shape' ? layer.value : undefined
+  const detail = shape && shapeKinds[shape.primitive].detail
   return [
     { title: 'Position', items: anchor && listAxes(anchor), unit: '' },
     { title: 'Size', items: shape && listSizes(shape), unit: '' },
+    {
+      title: detail?.name ?? '',
+      items: shape &&
+        detail && [
+          {
+            label: '',
+            colour: '',
+            value: Number((shape.detail * detail.share).toFixed(2)),
+          },
+        ],
+      unit: '',
+    },
     { title: 'Rotation', items: shape && listAxes(shape.rotation), unit: '°' },
   ].flatMap(({ items, ...section }) =>
     items === undefined ? [] : [{ ...section, items }],
@@ -70,7 +69,7 @@ function listAxes(values: readonly number[]): Item[] {
 
 // The same sizes the property pane shows: a round shape's radius, not its diameter.
 function listSizes({ primitive, size }: ShapeLayer): Item[] {
-  return sizeFields[primitive].map(({ label, axis, share }) => ({
+  return shapeKinds[primitive].sizes.map(({ label, axis, share }) => ({
     label,
     colour: 'text-muted-foreground',
     value: Number((size[axis] * share).toFixed(2)),

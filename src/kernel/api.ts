@@ -10,7 +10,7 @@ export type SizedMesh = { buffers: MeshBuffers; builtSize: Vec3 }
 
 export type ShapeGeometry = Pick<
   ShapeLayer,
-  'primitive' | 'size' | 'edgeRadius'
+  'primitive' | 'size' | 'detail' | 'edgeRadius'
 >
 
 /** A hole or intersect placed for a solid: how it is turned, and its centre from the solid's along the world axes. */

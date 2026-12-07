@@ -3,14 +3,16 @@ import { computed, onMounted, useTemplateRef } from 'vue'
 
 import { useElementSize, useEventListener, useWindowSize } from '@vueuse/core'
 
-export type LayerAction = 'group' | 'ungroup' | 'copy' | 'paste'
+export type LayerAction = 'group' | 'ungroup' | 'copy' | 'paste' | 'delete'
 
-const commandKey = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘' : 'Ctrl+'
+const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent)
+const commandKey = isMac ? '⌘' : 'Ctrl+'
 const items: { action: LayerAction; label: string; keys: string }[] = [
   { action: 'group', label: 'Group', keys: `${commandKey}G` },
   { action: 'ungroup', label: 'Ungroup', keys: `${commandKey}Shift+G` },
   { action: 'copy', label: 'Copy', keys: `${commandKey}C` },
   { action: 'paste', label: 'Paste', keys: `${commandKey}V` },
+  { action: 'delete', label: 'Delete', keys: isMac ? '⌫' : 'Del' },
 ]
 const windowMargin = 4
 

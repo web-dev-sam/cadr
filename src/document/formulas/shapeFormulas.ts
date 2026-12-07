@@ -1,5 +1,12 @@
 import type { Command } from '../commands'
-import { setEdgeRadius, setPosition, setRotation, setSize } from '../properties'
+import {
+  setDetail,
+  setEdgeRadius,
+  setPosition,
+  setRotation,
+  setSize,
+} from '../properties'
+import { findLinked, shapeKinds } from '../shapes/kinds'
 import { listWithin } from '../tree'
 import type {
   Axis,
@@ -20,11 +27,6 @@ const turnFields: Record<Axis, FormulaField> = {
   1: 'turnY',
   2: 'turnZ',
 }
-const boxFields: Record<Axis, FormulaField> = {
-  0: 'width',
-  1: 'depth',
-  2: 'height',
-}
 
 const fieldSetters: Record<FormulaField, Setter> = {
   x: (doc, id, value) => setPosition(doc, [id], 0, value),
@@ -34,6 +36,9 @@ const fieldSetters: Record<FormulaField, Setter> = {
   depth: (doc, id, value) => setSize(doc, id, 1, value),
   height: (doc, id, value) => setSize(doc, id, 2, value),
   radius: (doc, id, value) => setSize(doc, id, 0, value * 2),
+  sides: setDetail,
+  topRadius: (doc, id, value) => setDetail(doc, id, value * 2),
+  wall: setDetail,
   turnX: (doc, id, value) => setRotation(doc, id, 0, value),
   turnY: (doc, id, value) => setRotation(doc, id, 1, value),
   turnZ: (doc, id, value) => setRotation(doc, id, 2, value),
@@ -48,18 +53,25 @@ const fieldNames: Record<FormulaField, string> = {
   depth: 'Depth',
   height: 'Height',
   radius: 'Radius',
+  sides: 'Sides',
+  topRadius: 'Top radius',
+  wall: 'Wall',
   turnX: 'Rotation X',
   turnY: 'Rotation Y',
   turnZ: 'Rotation Z',
   edgeRadius: 'Edge radius',
 }
 
-// Size, turn and edge radius come before position, so a position formula holds for the final size (D14).
+// Sides come first, since they set a prism's depth from its width; sizes, turn and edge radius come
+// before position, so a position formula holds for the final size (D14).
 export const formulaFields: FormulaField[] = [
+  'sides',
   'width',
   'depth',
   'height',
   'radius',
+  'topRadius',
+  'wall',
   'turnX',
   'turnY',
   'turnZ',
@@ -69,12 +81,13 @@ export const formulaFields: FormulaField[] = [
   'z',
 ]
 
-const findSizeField = (primitive: Primitive, axis: Axis) =>
-  primitive === 'box'
-    ? boxFields[axis]
-    : primitive === 'cylinder' && axis === 2
-      ? 'height'
-      : 'radius'
+/** The size fields set together with `axis`: both a prism's width and depth, for one. */
+const listLinkedFields = (primitive: Primitive, axis: Axis) => {
+  const linked = findLinked(primitive, axis)
+  return shapeKinds[primitive].sizes
+    .filter(size => linked.includes(size.axis))
+    .map(size => size.field)
+}
 
 const listShapes = (doc: Doc, ids: readonly Id[]) =>
   [...new Set(ids.flatMap(id => listWithin(doc, id)))].flatMap(id => {
@@ -96,6 +109,13 @@ export const setFormula = (
   const outcome = evaluateExpression(text, { values: readValues(doc) })
   if (shape?.kind !== 'shape' || !outcome.ok) return
   fieldSetters[field](doc, id, outcome.value)
+  const sizeField = shapeKinds[shape.primitive].sizes.find(
+    size => size.field === field,
+  )
+  for (const linked of sizeField === undefined
+    ? []
+    : listLinkedFields(shape.primitive, sizeField.axis))
+    delete shape.formulas[linked]
   if (isFormula(text)) shape.formulas[field] = text.trim()
   else delete shape.formulas[field]
 }
@@ -138,9 +158,12 @@ export const checkShapeFormulas = (
 const dropFormulas = (
   doc: Doc,
   ids: readonly Id[],
-  pick: (shape: ShapeLayer) => FormulaField,
+  pick: (shape: ShapeLayer) => readonly (FormulaField | undefined)[],
 ) => {
-  for (const shape of listShapes(doc, ids)) delete shape.formulas[pick(shape)]
+  for (const shape of listShapes(doc, ids)) {
+    for (const field of pick(shape))
+      if (field !== undefined) delete shape.formulas[field]
+  }
 }
 
 /** A number set directly, by the Move tool, a drag or a typed number, replaces the formula of what it sets. */
@@ -148,15 +171,19 @@ export const releaseFormulas = (doc: Doc, command: Command) => {
   const { type, payload } = command
   if (type === 'move') {
     for (const axis of axes.filter(axis => payload.offset[axis] !== 0))
-      dropFormulas(doc, payload.ids, () => positionFields[axis])
+      dropFormulas(doc, payload.ids, () => [positionFields[axis]])
   } else if (type === 'setPosition')
-    dropFormulas(doc, payload.ids, () => positionFields[payload.axis])
+    dropFormulas(doc, payload.ids, () => [positionFields[payload.axis]])
   else if (type === 'setSize')
     dropFormulas(doc, [payload.id], shape =>
-      findSizeField(shape.primitive, payload.axis),
+      listLinkedFields(shape.primitive, payload.axis),
     )
+  else if (type === 'setDetail')
+    dropFormulas(doc, [payload.id], shape => [
+      shapeKinds[shape.primitive].detail?.field,
+    ])
   else if (type === 'setRotation')
-    dropFormulas(doc, [payload.id], () => turnFields[payload.axis])
+    dropFormulas(doc, [payload.id], () => [turnFields[payload.axis]])
   else if (type === 'setEdgeRadius')
-    dropFormulas(doc, [payload.id], () => 'edgeRadius')
+    dropFormulas(doc, [payload.id], () => ['edgeRadius'])
 }

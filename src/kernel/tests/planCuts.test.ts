@@ -3,8 +3,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import { applyCommand } from '../../document/commands'
 import type { Command } from '../../document/commands'
+import { findCentre } from '../../document/shapes/extents'
 import { createTestDocument } from '../../document/tests/testDocument'
-import { measureHalfExtents } from '../../document/tree'
 import type { Axis, Role, Vec3 } from '../../document/types'
 import type { MeshBuffers } from '../api'
 import { planCuts } from '../planCuts'
@@ -70,8 +70,7 @@ const buildAfter = (...commands: Command[]) => {
     const shape = doc.nodes[id]
     const mesh = meshes[index]
     if (shape?.kind !== 'shape' || mesh === undefined) return
-    const [x, y, z] = shape.anchor
-    built[id] = measureMesh(mesh, [x, y, z + measureHalfExtents(shape)[2]])
+    built[id] = measureMesh(mesh, findCentre(shape))
   })
   return built
 }

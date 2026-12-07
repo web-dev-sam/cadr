@@ -87,18 +87,19 @@ interface Doc {
 type Layer =
   | {
       id: Id; kind: 'shape'; name: string; hidden: boolean
-      primitive: 'box' | 'cylinder' | 'sphere'
-      size: Vec3                 // mm; a cylinder's x is its diameter, z its height
+      primitive: 'box' | 'cylinder' | 'sphere' | 'ellipsoid' | 'dome' | 'wedge' | 'pyramid' | 'cone' | 'prism' | 'tube' | 'torus' | 'capsule' | 'slot' | 'fillet'   // M5.2 adds all but the first three
+      size: Vec3                 // mm, the box around the unturned shape; a round shape's x is its diameter, a cone's x its bottom
+      detail: number             // M5.2: a cone's top diameter, a prism's sides, a tube's wall; 0 otherwise
       anchor: Vec3               // mm, the middle of the bottom of the box around the shape as turned: x0 y0 z0 stands it in the plate centre
       rotation: Vec3             // degrees around X, Y, Z
       edgeRadius: number         // mm, rounds every edge of the shape
       role: 'solid' | 'hole' | 'intersect'
-      formulas: Partial<Record<'x' | 'y' | 'z' | 'width' | 'depth' | 'height' | 'radius' | 'turnX' | 'turnY' | 'turnZ' | 'edgeRadius', string>>   // M5.1, what was typed per pane field; the numbers above hold the results
+      formulas: Partial<Record<'x' | 'y' | 'z' | 'width' | 'depth' | 'height' | 'radius' | 'sides' | 'topRadius' | 'wall' | 'turnX' | 'turnY' | 'turnZ' | 'edgeRadius', string>>   // M5.1, what was typed per pane field; the numbers above hold the results
     }
   | { id: Id; kind: 'group'; name: string; hidden: boolean; children: Id[] }
 ```
 
-The kernel (Manifold, D18) builds each shape (primitive, edge radius) centred on the origin and
+The kernel (Manifold, D18) builds each shape (primitive, detail, edge radius) centred on the box around it, unturned, and
 the viewport places it; from M4 it cuts each solid by the holes of its group, and of the groups around it, that
 reach into it, and from M4.1 trims it to their intersects, so every shape keeps its own mesh (D15, D16). Moving a
 group moves its children; groups carry no transform of their own.
@@ -161,7 +162,7 @@ Day estimates assume focused work. Each milestone: **Goal → Build → Your che
 **Build:**
 - The document model (section 2) in `document/`, changed only through commands; the kernel builds every shape from it. The test scene becomes the first document.
 - Layers panel on the left, a tree like Figma's: clicking a layer focuses it, the same as clicking the shape in the 3D view, and the other way round. Double-click renames, the eye hides, `Delete` deletes, drag reorders or moves a layer into or out of a group. `Cmd+G` groups the layers selected in the tree (Shift-click selects several there), `Cmd+Shift+G` ungroups.
-- `Cmd+C` copies the selected layers as they are now; `Cmd+V` pastes a copy at the same position, the outermost layers numbered on from their name ("X" becomes "X 1", "X 1" becomes "X 2", skipping names in use), at the end of the selected layer's group, or at the end of the selected group itself (unless that group is what was copied, or a paste of it, so repeated pastes land beside it); with nothing selected, at the end of the top level. Right-clicking the tree opens a menu with Group, Ungroup, Copy and Paste; view mode only allows Copy.
+- `Cmd+C` copies the selected layers as they are now; `Cmd+V` pastes a copy at the same position, the outermost layers numbered on from their name ("X" becomes "X 1", "X 1" becomes "X 2", skipping names in use), at the end of the selected layer's group, or at the end of the selected group itself (unless that group is what was copied, or a paste of it, so repeated pastes land beside it); with nothing selected, at the end of the top level. Right-clicking the tree opens a menu with Group, Ungroup, Copy, Paste and Delete; view mode only allows Copy.
 - `Shift+2` frames the focused layer. Moving a shape or a group is a command: `Cmd+Z` / `Cmd+Shift+Z` undo and redo it.
 - The document saves itself in the browser and comes back after a reload.
 
@@ -233,7 +234,7 @@ Day estimates assume focused work. Each milestone: **Goal → Build → Your che
 3. Export GLB, import it in Blender (File → Import → glTF 2.0) next to a Raspberry Pi 4 model (the official STEP model, converted, or a community STL): the board sits on the standoffs and the ports line up with the openings.
 
 **Your check with a printer (open):**
-1. Pick your printer, export 3MF, **print it.** Do the Pi's holes line up with the standoffs? Do the screws bite (for heat-set inserts, set the screw holes' radius to about 1.8 mm first)? Do the ports line up?
+1. Pick your printer, export 3MF, **print it.** Do the Pi's holes line up with the standoffs? Do four M2.5 nuts press into the traps under the floor, and do M2.5 × 6 mm screws through the board reach them (M5.2)? Do the ports line up?
 
 **Exit criteria:** a real print that fits (one reprint for tolerance tuning is fine).
 **This is the first big go/no-go for the whole project.**
@@ -260,6 +261,23 @@ Day estimates assume focused work. Each milestone: **Goal → Build → Your che
 
 **Exit criteria:** one variable change reshapes the model in one undo step, and no field loses what you typed.
 **Not included:** formulas reading another shape's size (`$Lid.width`), functions (`min`, `round`), unit conversion.
+
+### M5.2: More shapes
+**Goal:** build round, pointed and angled parts without stacking boxes, cylinders and spheres.
+**Build:**
+- Box, Cylinder and Sphere stay as buttons; a More shapes menu next to them adds a Cone, Pyramid, Wedge, Prism, Tube, Slot, Dome, Ellipsoid, Capsule, Torus or inside Fillet (D24). Each is solid, hole or intersect, turns and takes formulas like the first three.
+- The pane shows each shape's own sizes: W/D/H for the angled ones, R/H for the round ones; a cone also has its top radius (0 is a point, wider than the bottom turns it over), a prism and a pyramid their number of sides (3 to 24; a pyramid starts square), a tube its wall. Prisms and pyramids stay regular: width and depth change together, so a hexagon's depth is the width across its flats.
+- Box, cylinder, wedge, pyramid, cone, prism, tube and slot round their edges; the curved shapes and the fillet have no edges to round.
+- The position is the middle of the bottom of the box around the shape as turned for every shape, a wedge turned onto its slope included (D14).
+- The Raspberry Pi 4 case standoffs are tubes whose bore follows `$screw` (2.7 mm, clearance for M2.5), the screw holes go through the floor, and hexagonal nut traps sized by `$nut` (5.4 mm across the flats) take M2.5 nuts from below, for M2.5 × 6 mm screws through the board.
+
+**Your check:**
+1. More shapes → Prism; set D to 5.4: W becomes 6.235 and the prism stays a regular hexagon.
+2. More shapes → Cone; set its top radius to 15: it turns into a funnel, still standing on the plate.
+3. More shapes → Wedge; set Rotation Y to 45: it rests on the plate, nothing below it.
+4. Templates → Raspberry Pi 4 case bottom; set `screw` to 3: the standoff bores and floor holes widen together.
+
+**Exit criteria:** every shape stands on the plate at X 0 Y 0 Z 0 however it is turned, and exports without repair warnings.
 
 ### M6: Polish + first outside users (3–5 days)
 **Build:** work through the polish list, add 3 templates (case, Gridfinity bin, bracket), and a 60-second onboarding.
@@ -325,6 +343,8 @@ Only reopened with new evidence (see rule 4).
 | D21 | Clip is renamed Intersect, in the switch, the layers panel and the saved document; documents saved with Clip read as Intersect | Your call: the name says the boolean it does. Documents saved in the browser keep their shapes' role | 2026-12-07 |
 | D22 | Icons come from Iconify sets through `unplugin-icons`: lucide for the interface, gis for the roles (Hole `gis:sym-difference`, Intersect `gis:intersection`), shown left of the switch labels and beside the layer name | Your call: the boolean diagrams say what each role does at a glance | 2026-12-07 |
 | D23 | A first visit opens one 20 mm cube named Cube in the plate centre, like Blender's default scene; the three boxes and peg of M1 stay as the scene tests start from | Your call: a new model starts from one shape to change, not a test scene to clear away | 2026-12-07 |
+| D24 | Eleven more primitives (cone, pyramid, wedge, prism, tube, slot, dome, ellipsoid, capsule, torus, fillet) extend D12's three, each still one shape with size fields, no sketching. A shape's size is the box around it unturned (a cone's width is its bottom); one `detail` number holds a cone's top diameter, a prism's or pyramid's sides or a tube's wall. Position stays D14's, measured exactly for shapes that are not symmetric about their middle. The three first shapes keep their buttons, the rest sit in a More shapes menu | Your call, ahead of M6: the parking lot's wedge, cone and tube, plus what the Pi case needs (tube standoffs, hex nut traps). One number beside the size keeps the document flat; the toolbar keeps one row | 2026-12-07 |
+| D25 | Shapes lucide draws badly (dome, slot, fillet) get their own icons in lucide's style, SVG files in `src/app/icons` loaded by `unplugin-icons` as `~icons/cadr/<name>`; everything else stays Iconify (D22) | Your call: lucide's dome is a building, its slot a plain rectangle and its radius icon says nothing about a fillet | 2026-12-07 |
 
 ---
 
@@ -344,7 +364,7 @@ New ideas go here and stay here until "After M6".
 - Components with props (Figma-style reusable parts)
 - Hole presets (M2.5 / M3 clearance, heat-set inserts, press-fit)
 - Printability checks (overhangs, thin walls)
-- More primitives (wedge, cone, tube)
+- ~~More primitives (wedge, cone, tube)~~ → M5.2
 - Trackpad controls
 - Rounded and hollow groups: a group option to round all edges by R or hollow it to a wall thickness, built exactly by OpenCascade loaded on demand in its own worker; slow, marked as such (D18)
 - STEP import, meshed once by OpenCascade loaded on demand (D18)

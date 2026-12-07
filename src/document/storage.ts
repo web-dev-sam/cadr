@@ -1,6 +1,7 @@
 import { formulaFields } from './formulas/shapeFormulas'
 import { checkName } from './formulas/variables'
-import { measureHalfExtents } from './tree'
+import { measureExtents } from './shapes/extents'
+import { isPrimitive, shapeKinds } from './shapes/kinds'
 import type { Doc, Id, Layer, ShapeLayer, Variable, Vec3 } from './types'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -14,7 +15,10 @@ const isVec3 = (value: unknown): value is Vec3 =>
 const isIdList = (value: unknown): value is Id[] =>
   Array.isArray(value) && value.every(id => typeof id === 'string')
 
-type Turned = Pick<ShapeLayer, 'primitive' | 'size' | 'rotation' | 'edgeRadius'>
+type Turned = Pick<
+  ShapeLayer,
+  'primitive' | 'size' | 'detail' | 'rotation' | 'edgeRadius'
+>
 
 // Older documents placed a shape before turning it, first by a corner, later by its bottom centre,
 // and turned it about its middle; that middle stays where it was.
@@ -30,7 +34,7 @@ const readAnchor = (
       ? [position[0] + width / 2, position[1] + depth / 2, position[2]]
       : undefined
   if (bottom === undefined) return undefined
-  const lowest = bottom[2] + height / 2 - measureHalfExtents(shape)[2]
+  const lowest = bottom[2] + height / 2 + measureExtents(shape).low[2]
   return [bottom[0], bottom[1], Math.round(lowest * 1000) / 1000]
 }
 
@@ -68,15 +72,21 @@ const readLayer = (value: unknown): Layer | undefined => {
   if (kind === 'group')
     return isIdList(children) ? { id, kind, name, hidden, children } : undefined
   if (kind !== 'shape' || !isVec3(size)) return undefined
-  if (primitive !== 'box' && primitive !== 'cylinder' && primitive !== 'sphere')
-    return undefined
-  const { rotation = [0, 0, 0], edgeRadius = 0, role: saved = 'solid' } = value
+  if (!isPrimitive(primitive)) return undefined
+  const {
+    rotation = [0, 0, 0],
+    edgeRadius = 0,
+    role: saved = 'solid',
+    detail = shapeKinds[primitive].detail?.first ?? 0,
+  } = value
   if (!isVec3(rotation) || typeof edgeRadius !== 'number') return undefined
+  if (typeof detail !== 'number') return undefined
   // Intersect was called Clip until D21.
   const role = saved === 'clip' ? 'intersect' : saved
   if (role !== 'solid' && role !== 'hole' && role !== 'intersect')
     return undefined
-  const anchor = readAnchor(value, { primitive, size, rotation, edgeRadius })
+  const turned = { primitive, size, detail, rotation, edgeRadius }
+  const anchor = readAnchor(value, turned)
   const formulas = readFormulas(value.formulas ?? {})
   if (anchor === undefined || formulas === undefined) return undefined
   return {
@@ -86,6 +96,7 @@ const readLayer = (value: unknown): Layer | undefined => {
     hidden,
     primitive,
     size,
+    detail,
     anchor,
     rotation,
     edgeRadius,

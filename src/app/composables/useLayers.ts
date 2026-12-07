@@ -137,6 +137,7 @@ export const useLayers = ({ doc, canEdit, run, undo, redo }: LayerOptions) => {
     ungroupSelection,
     copySelection,
     pasteClipboard,
+    deleteSelection,
     renameLayer: (id: Id, name: string) => {
       runEdit({ type: 'rename', payload: { id, name } })
     },

@@ -19,7 +19,7 @@ _A Figma-like 3D modeler in the browser, for web devs who 3D print. 🧊_
 <img src="docs/screenshot.png" />
 
 ## What works
-- Box, cylinder and sphere, added from the top bar in edit mode. A new shape lands in the plate centre and the camera slides to it.
+- Box, cylinder and sphere from the top bar in edit mode, and from More shapes a cone, 3- to 24-sided pyramid or prism, wedge, tube, slot, dome, ellipsoid, capsule, torus or inside fillet. A new shape lands in the plate centre and the camera slides to it.
 - Property pane for position, size, rotation and edge radius. Drag a field sideways to change it, or click and type arithmetic (`85/2+5`, `+5`, `200%`).
 - Solid / Hole / Intersect. A hole cuts the solids of its group, nested groups included; an intersect keeps only what lies inside it. At the top level both act on everything.
 - Layers panel like Figma's: rename, hide, delete, drag to reorder or regroup, `Cmd+G` / `Cmd+Shift+G`, copy and paste.

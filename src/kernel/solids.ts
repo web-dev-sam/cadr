@@ -1,6 +1,6 @@
 import type { Manifold, ManifoldToplevel, Mat4 } from 'manifold-3d'
 
-import { createTurnMatrix } from '../document/tree'
+import { createTurnMatrix } from '../document/shapes/extents'
 import type { Axis, Vec3 } from '../document/types'
 import type {
   MeshBuffers,
@@ -9,9 +9,9 @@ import type {
   ShapeGeometry,
   Tool,
 } from './api'
+import { createShapeBuilder } from './shapes'
 
 type Matrix = [Vec3, Vec3, Vec3]
-type Point = [number, number]
 /** How far, in mm, a shape's mesh may stray from its true surface. */
 type Tolerance = (geometry: ShapeGeometry) => number
 
@@ -83,11 +83,9 @@ const measureScreenTolerance: Tolerance = ({ size }) =>
   Math.max(0.02, Math.max(...size) * 0.001)
 
 /** Builds and meshes shapes with Manifold; every shape is centred on the origin and unturned. */
-export const createSolids = ({ Manifold }: ManifoldToplevel) => {
-  const replaceShapes = (used: readonly Manifold[], result: Manifold) => {
-    for (const shape of used) shape.delete()
-    return result
-  }
+export const createSolids = (wasm: ManifoldToplevel) => {
+  const { Manifold } = wasm
+  const { replaceShapes, buildShape: buildOutline } = createShapeBuilder(wasm)
 
   const joinShapes = (shapes: readonly Manifold[]) => {
     const [only] = shapes
@@ -96,69 +94,8 @@ export const createSolids = ({ Manifold }: ManifoldToplevel) => {
       : replaceShapes(shapes, Manifold.union(shapes))
   }
 
-  // Rounding every edge of a box is the same as wrapping a ball in each of its corners.
-  const buildRoundedBox = (size: Vec3, radius: number, segments: number) => {
-    const ball = Manifold.sphere(radius, segments)
-    const reach = mapAxes(axis => size[axis] / 2 - radius)
-    const corners = [-1, 1].flatMap(signX =>
-      [-1, 1].flatMap(signY =>
-        [-1, 1].map(signZ =>
-          ball.translate([
-            signX * reach[0],
-            signY * reach[1],
-            signZ * reach[2],
-          ]),
-        ),
-      ),
-    )
-    return replaceShapes([ball, ...corners], Manifold.hull(corners))
-  }
-
-  const buildRoundedCylinder = (
-    radius: number,
-    height: number,
-    edge: number,
-    segments: number,
-    edgeSegments: number,
-  ) => {
-    const steps = edgeSegments / 4
-    const listArc = ([middleX, middleY]: Point, from: number) =>
-      [...Array(steps + 1).keys()].map((step): Point => {
-        const angle = from + (step / steps) * (Math.PI / 2)
-        return [
-          middleX + edge * Math.cos(angle),
-          middleY + edge * Math.sin(angle),
-        ]
-      })
-    const outline: Point[] = [
-      [0, -height / 2],
-      ...listArc([radius - edge, edge - height / 2], -Math.PI / 2),
-      ...listArc([radius - edge, height / 2 - edge], 0),
-      [0, height / 2],
-    ]
-    return Manifold.revolve([outline], segments)
-  }
-
-  const buildShape = (geometry: ShapeGeometry, tolerance: number) => {
-    const { primitive, size, edgeRadius } = geometry
-    const radius = size[0] / 2
-    const segments = countSegments(radius, tolerance)
-    if (primitive === 'sphere') return Manifold.sphere(radius, segments)
-    if (edgeRadius <= 0)
-      return primitive === 'cylinder'
-        ? Manifold.cylinder(size[2], radius, radius, segments, true)
-        : Manifold.cube(size, true)
-    const edgeSegments = countSegments(edgeRadius, tolerance)
-    return primitive === 'cylinder'
-      ? buildRoundedCylinder(
-          radius,
-          size[2],
-          edgeRadius,
-          segments,
-          edgeSegments,
-        )
-      : buildRoundedBox(size, edgeRadius, edgeSegments)
-  }
+  const buildShape = (geometry: ShapeGeometry, tolerance: number) =>
+    buildOutline(geometry, radius => countSegments(radius, tolerance))
 
   /** A hole or intersect in the frame of the solid it cuts, which `unturn` takes out of its turn. */
   const placeTool = (
@@ -167,7 +104,11 @@ export const createSolids = ({ Manifold }: ManifoldToplevel) => {
     tolerance: Tolerance,
   ) => {
     const size = mapAxes(axis => geometry.size[axis] + 2 * overshoot)
-    const shape = buildShape({ ...geometry, size }, tolerance(geometry))
+    // A cone's top and a tube's wall grow too, so the tube's bore shrinks by the same hair.
+    const isGrowing =
+      geometry.primitive === 'cone' || geometry.primitive === 'tube'
+    const detail = geometry.detail + (isGrowing ? 2 * overshoot : 0)
+    const shape = buildShape({ ...geometry, size, detail }, tolerance(geometry))
     const turn = multiplyMatrices(unturn, createTurnMatrix(rotation))
     const placed = shape.transform(
       convertToMat4(turn, applyMatrix(unturn, offset)),

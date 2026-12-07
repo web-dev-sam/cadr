@@ -15,6 +15,7 @@ const createShape = (
     hidden: false,
     primitive,
     size,
+    detail: 0,
     anchor,
     rotation,
     edgeRadius: 0,

@@ -1,4 +1,4 @@
-import { measureHalfExtents } from '../document/tree'
+import { findCentre, measureExtents } from '../document/shapes/extents'
 import type {
   Axis,
   Doc,
@@ -30,22 +30,22 @@ const combine = (
 ]
 
 const place = (shape: ShapeLayer): Placed => {
-  const half = measureHalfExtents(shape)
-  const [x, y, z] = shape.anchor
-  const centre: Vec3 = [x, y, z + half[2]]
+  const { low, high } = measureExtents(shape)
+  const centre = findCentre(shape)
   return {
     shape,
     centre,
-    low: combine(centre, half, (middle, reach) => middle - reach),
-    high: combine(centre, half, (middle, reach) => middle + reach),
+    low: combine(centre, low, (middle, reach) => middle + reach),
+    high: combine(centre, high, (middle, reach) => middle + reach),
   }
 }
 
 const describeGeometry = ({
   primitive,
   size,
+  detail,
   edgeRadius,
-}: ShapeLayer): ShapeGeometry => ({ primitive, size, edgeRadius })
+}: ShapeLayer): ShapeGeometry => ({ primitive, size, detail, edgeRadius })
 
 /** A group of nothing but holes (or intersects), and groups of them, is a hole (or intersect) of its parent's group. */
 const isRoleOnly = (doc: Doc, layer: Layer, role: Role): boolean =>

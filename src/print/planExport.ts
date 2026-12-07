@@ -1,4 +1,4 @@
-import { measureHalfExtents } from '../document/tree'
+import { findCentre } from '../document/shapes/extents'
 import type { Doc, Id, ShapeLayer } from '../document/types'
 import type { PrintPart } from '../kernel/api'
 import { planCuts } from '../kernel/planCuts'
@@ -20,9 +20,7 @@ export const planExport = (doc: Doc): PrintObject[] => {
     const parts = listPrinted(doc, id).flatMap((shape): PrintPart[] => {
       const request = requests[shape.id]
       if (request === undefined) return []
-      const [x, y, z] = shape.anchor
-      const height = measureHalfExtents(shape)[2]
-      return [{ request, rotation: shape.rotation, centre: [x, y, z + height] }]
+      return [{ request, rotation: shape.rotation, centre: findCentre(shape) }]
     })
     const name = doc.nodes[id]?.name ?? ''
     return parts.length === 0 ? [] : [{ name, parts }]

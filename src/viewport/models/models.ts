@@ -10,7 +10,7 @@ import {
 } from 'three'
 import type { Object3D } from 'three'
 
-import { measureHalfExtents } from '../../document/tree'
+import { findCentre, measureExtents } from '../../document/shapes/extents'
 import type { Doc, Id, Vec3 } from '../../document/types'
 import type { MeshBuffers, SizedMesh } from '../../kernel/api'
 import {
@@ -47,15 +47,15 @@ export const isShown = (object: Object3D) => {
   return true
 }
 
-// Half the exact box around each shape as turned, by mesh: a mesh's own box only approximates
-// curves, and a turned box around it overshoots.
-const halfExtents = new WeakMap<Object3D, Vector3>()
+// The exact box around each shape as turned, from its centre, by mesh: a mesh's own box only
+// approximates curves, and a turned box around it overshoots.
+const extents = new WeakMap<Object3D, Box3>()
 
 const measureMesh = (mesh: Mesh) => {
-  const half = halfExtents.get(mesh)
-  if (half === undefined) return new Box3().setFromObject(mesh)
+  const reach = extents.get(mesh)
+  if (reach === undefined) return new Box3().setFromObject(mesh)
   const centre = mesh.getWorldPosition(new Vector3())
-  return new Box3(centre.clone().sub(half), centre.add(half))
+  return reach.clone().translate(centre)
 }
 
 /** The box around what is drawn of `targets`, empty when nothing is. */
@@ -201,9 +201,7 @@ export const createModels = () => {
       if (layer.kind === 'shape') {
         object.visible &&= layer.role === 'solid' || isEditing
         object.castShadow = layer.role === 'solid'
-        const [x, y, z] = layer.anchor
-        const half = measureHalfExtents(layer)
-        object.position.set(x, y, z + half[2])
+        object.position.set(...findCentre(layer))
         const [turnX, turnY, turnZ] = layer.rotation.map(MathUtils.degToRad)
         object.rotation.set(turnX ?? 0, turnY ?? 0, turnZ ?? 0)
         const builtSize = geometries.get(id)?.mesh.builtSize ?? layer.size
@@ -211,7 +209,8 @@ export const createModels = () => {
           (side, axis) => side / (builtSize[axis] ?? side),
         )
         object.scale.set(stretchX, stretchY, stretchZ)
-        halfExtents.set(object, new Vector3(...half))
+        const { low, high } = measureExtents(layer)
+        extents.set(object, new Box3(new Vector3(...low), new Vector3(...high)))
       } else {
         object.position.set(0, 0, 0)
         addChildren(object, layer.children, seen)

@@ -10,7 +10,6 @@ import InspectBox from './InspectBox.vue'
 import type { LayerAction } from './LayerMenu.vue'
 import LayersPanel from './LayersPanel.vue'
 import StatusLine from './StatusLine.vue'
-import Toolbar from './Toolbar.vue'
 import { useDocument } from './composables/useDocument'
 import { useEditMode } from './composables/useEditMode'
 import { useKernelMeshes } from './composables/useKernelMeshes'
@@ -19,6 +18,7 @@ import { useViewport } from './composables/useViewport'
 import PrintPanel from './print/PrintPanel.vue'
 import { usePrint } from './print/usePrint'
 import PropertyPane from './properties/PropertyPane.vue'
+import Toolbar from './toolbar/Toolbar.vue'
 
 const { doc, run, previewCommand, undo, redo } = useDocument()
 // Edit mode only calls the viewport on a key or click, once the viewport exists.
@@ -78,6 +78,7 @@ const layerActions: Record<LayerAction, () => void> = {
   ungroup: layers.ungroupSelection,
   copy: layers.copySelection,
   paste: layers.pasteClipboard,
+  delete: layers.deleteSelection,
 }
 
 // A change to the document ends a move in progress first, so the moving copy never goes stale.

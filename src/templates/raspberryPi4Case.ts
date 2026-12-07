@@ -24,6 +24,8 @@ const variables: Variable[] = [
   { name: 'clearance', formula: '1', value: 1 },
   { name: 'board_width', formula: '85', value: 85 },
   { name: 'board_depth', formula: '56', value: 56 },
+  { name: 'screw', formula: '2.7', value: 2.7 },
+  { name: 'nut', formula: '5.4', value: 5.4 },
 ]
 const floor = 2
 const standoffHeight = 3
@@ -60,6 +62,7 @@ const createShape = (
   bottom: number,
   formulas: ShapeLayer['formulas'],
   role: Role = 'solid',
+  detail = 0,
 ): Subtree => [
   {
     id,
@@ -68,6 +71,7 @@ const createShape = (
     hidden: false,
     primitive,
     size,
+    detail,
     anchor: [0, 0, bottom],
     rotation: [0, 0, 0],
     edgeRadius: 0,
@@ -151,14 +155,16 @@ const createLayers = () =>
         createShape(
           `standoff-${index}`,
           `Standoff ${index + 1}`,
-          'cylinder',
+          'tube',
           [6, 6, standoffHeight],
           floor,
-          { ...corner },
+          { ...corner, wall: '3 - $screw/2' },
+          'solid',
+          1.65,
         ),
       ),
     ),
-    // 2.2 mm takes an M2.5 screw cut into the plastic; widen to about 3.6 mm for heat-set inserts.
+    // M2.5 × 6 mm screws go down through the board and standoffs into nuts pressed in from below.
     createGroup(
       'screw-holes',
       'Screw holes',
@@ -167,10 +173,26 @@ const createLayers = () =>
           `screw-${index}`,
           `Screw hole ${index + 1}`,
           'cylinder',
-          [2.2, 2.2, standoffHeight + 1],
-          floor - 1,
-          { ...corner },
+          [2.7, 2.7, floor + 2],
+          -1,
+          { ...corner, radius: '$screw/2' },
           'hole',
+        ),
+      ),
+    ),
+    createGroup(
+      'nut-traps',
+      'Nut traps',
+      corners.map((corner, index) =>
+        createShape(
+          `nut-${index}`,
+          `Nut trap ${index + 1}`,
+          'prism',
+          [6.235, 5.4, floor + 1.5],
+          -1,
+          { ...corner, depth: '$nut' },
+          'hole',
+          6,
         ),
       ),
     ),

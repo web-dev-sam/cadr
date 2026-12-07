@@ -17,22 +17,8 @@ import type { AxisGuide } from '../../viewport/moveTool'
 import NumberField from './NumberField.vue'
 import RoleSwitch from './RoleSwitch.vue'
 import VariablesSection from './VariablesSection.vue'
-
-type Field = {
-  label: string
-  name: string
-  value: number
-  unit: 'mm' | '°'
-  /** The axis the viewport draws while the field is hovered. */
-  guide: AxisGuide | undefined
-  /** What `50%` typed into the field is half of: the size along the field's axis. */
-  percentOf: number | undefined
-  /** The command that sets this field to `value`; the same one previews and keeps it. */
-  createCommand: (value: number) => Command
-  /** What the field keeps, and the command keeping a new one; a group's position keeps none. */
-  formula: string | undefined
-  createFormulaCommand: ((text: string) => Command) | undefined
-}
+import { listShapeFields } from './shapeFields'
+import type { Field } from './shapeFields'
 
 const axes: Axis[] = [0, 1, 2]
 const axisLabels = ['X', 'Y', 'Z']
@@ -104,44 +90,6 @@ const positionFields = computed((): Field[] => {
   })
 })
 
-// A sphere's radius runs every way, so it has no axis to show. The document keeps diameters; the
-// pane shows a round shape's radius, half of it.
-const sizeFields = computed((): Field[] => {
-  if (shape.value === undefined) return []
-  const { id, primitive, size } = shape.value
-  const createField = (
-    label: string,
-    name: string,
-    axis: Axis,
-    field: FormulaField,
-    share = 1,
-  ): Field => ({
-    label,
-    name,
-    value: size[axis] * share,
-    unit: 'mm',
-    guide: primitive === 'sphere' ? undefined : { axis, isAlongShape: true },
-    percentOf: size[axis] * share,
-    createCommand: value => ({
-      type: 'setSize',
-      payload: { id, axis, value: value / share },
-    }),
-    ...createFormula(field),
-  })
-  if (primitive === 'sphere')
-    return [createField('R', 'Radius', 0, 'radius', 0.5)]
-  if (primitive === 'cylinder')
-    return [
-      createField('R', 'Radius', 0, 'radius', 0.5),
-      createField('H', 'Height', 2, 'height'),
-    ]
-  return [
-    createField('W', 'Width', 0, 'width'),
-    createField('D', 'Depth', 1, 'depth'),
-    createField('H', 'Height', 2, 'height'),
-  ]
-})
-
 const rotationFields = computed((): Field[] => {
   if (shape.value === undefined) return []
   const { id, rotation } = shape.value
@@ -160,32 +108,18 @@ const rotationFields = computed((): Field[] => {
   }))
 })
 
-const edgeFields = computed((): Field[] => {
-  if (shape.value === undefined || shape.value.primitive === 'sphere') return []
-  const { id, edgeRadius } = shape.value
-  return [
-    {
-      label: 'R',
-      name: 'Edge radius',
-      value: edgeRadius,
-      unit: 'mm',
-      guide: undefined,
-      percentOf: undefined,
-      createCommand: radius => ({
-        type: 'setEdgeRadius',
-        payload: { id, radius },
-      }),
-      ...createFormula('edgeRadius'),
-    },
-  ]
-})
+const shapeFields = computed(() =>
+  shape.value === undefined
+    ? { sizes: [], edges: [] }
+    : listShapeFields(shape.value, createFormula),
+)
 
 const sections = computed(() =>
   [
     { title: 'Position', fields: positionFields.value },
-    { title: 'Size', fields: sizeFields.value },
+    { title: 'Size', fields: shapeFields.value.sizes },
     { title: 'Rotation', fields: rotationFields.value },
-    { title: 'Edge radius', fields: edgeFields.value },
+    { title: 'Edge radius', fields: shapeFields.value.edges },
   ].filter(section => section.fields.length > 0),
 )
 

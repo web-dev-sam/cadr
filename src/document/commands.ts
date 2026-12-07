@@ -12,6 +12,7 @@ import {
   moveShapes,
   nameCopy,
   nameNext,
+  setDetail,
   setEdgeRadius,
   setPosition,
   setRole,
@@ -37,6 +38,7 @@ export type Command =
   | { type: 'move'; payload: { ids: Id[]; offset: Vec3 } }
   | { type: 'setPosition'; payload: { ids: Id[]; axis: Axis; value: number } }
   | { type: 'setSize'; payload: { id: Id; axis: Axis; value: number } }
+  | { type: 'setDetail'; payload: { id: Id; value: number } }
   | { type: 'setRotation'; payload: { id: Id; axis: Axis; value: number } }
   | { type: 'setEdgeRadius'; payload: { id: Id; radius: number } }
   | { type: 'setRole'; payload: { ids: Id[]; role: Role } }
@@ -202,6 +204,7 @@ const changeDocument = (doc: Doc, command: Command) => {
     setPosition(doc, payload.ids, payload.axis, payload.value)
   else if (type === 'setSize')
     setSize(doc, payload.id, payload.axis, payload.value)
+  else if (type === 'setDetail') setDetail(doc, payload.id, payload.value)
   else if (type === 'setRotation')
     setRotation(doc, payload.id, payload.axis, payload.value)
   else if (type === 'setEdgeRadius')

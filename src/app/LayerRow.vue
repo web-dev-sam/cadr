@@ -2,24 +2,21 @@
 import { computed, useTemplateRef, watch } from 'vue'
 import IntersectIcon from '~icons/gis/intersection'
 import HoleIcon from '~icons/gis/sym-difference'
-import Box from '~icons/lucide/box'
 import ChevronDown from '~icons/lucide/chevron-down'
 import ChevronRight from '~icons/lucide/chevron-right'
-import Circle from '~icons/lucide/circle'
-import Cylinder from '~icons/lucide/cylinder'
 import Eye from '~icons/lucide/eye'
 import EyeOff from '~icons/lucide/eye-off'
 import Group from '~icons/lucide/group'
 
 import type { DropPlace } from '../document/commands'
 import type { Layer } from '../document/types'
+import { shapeIcons } from './toolbar/shapeIcons'
 
 const dropClasses: Record<DropPlace, string> = {
   before: 'shadow-[inset_0_2px_0_0_var(--foreground)]',
   after: 'shadow-[inset_0_-2px_0_0_var(--foreground)]',
   inside: 'ring-1 ring-inset ring-foreground',
 }
-const shapeIcons = { box: Box, cylinder: Cylinder, sphere: Circle }
 
 const props = defineProps<{
   layer: Layer

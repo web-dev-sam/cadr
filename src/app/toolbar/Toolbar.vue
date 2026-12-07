@@ -1,26 +1,42 @@
 <script setup lang="ts">
-import { shallowRef, useTemplateRef } from 'vue'
-import Box from '~icons/lucide/box'
-import Circle from '~icons/lucide/circle'
-import Cylinder from '~icons/lucide/cylinder'
 import LayoutTemplate from '~icons/lucide/layout-template'
+import Shapes from '~icons/lucide/shapes'
 
-import { useEventListener } from '@vueuse/core'
-
-import type { Primitive } from '../document/types'
-import { templates } from '../templates/templates'
-import type { Template } from '../templates/templates'
-import type { Mode } from './composables/useEditMode'
+import { shapeKinds } from '../../document/shapes/kinds'
+import type { Primitive } from '../../document/types'
+import { templates } from '../../templates/templates'
+import type { Template } from '../../templates/templates'
+import type { Mode } from '../composables/useEditMode'
+import ToolbarMenu from './ToolbarMenu.vue'
+import { shapeIcons } from './shapeIcons'
 
 const choices = [
   { mode: 'view', label: 'View' },
   { mode: 'edit', label: 'Edit', key: 'E' },
 ] as const
-const shapes = [
-  { primitive: 'box', label: 'Box', icon: Box },
-  { primitive: 'cylinder', label: 'Cylinder', icon: Cylinder },
-  { primitive: 'sphere', label: 'Sphere', icon: Circle },
-] as const
+const shapes = (['box', 'cylinder', 'sphere'] satisfies Primitive[]).map(
+  describeShape,
+)
+const moreShapes = (
+  [
+    'cone',
+    'pyramid',
+    'wedge',
+    'prism',
+    'tube',
+    'slot',
+    'dome',
+    'ellipsoid',
+    'capsule',
+    'torus',
+    'fillet',
+  ] satisfies Primitive[]
+).map(describeShape)
+const templateItems = templates.map(({ name }) => ({
+  id: name,
+  label: name,
+  icon: undefined,
+}))
 
 defineProps<{ mode: Mode; canMove: boolean }>()
 
@@ -31,26 +47,17 @@ const emit = defineEmits<{
   addTemplate: [template: Template]
 }>()
 
-const templateMenuRef = useTemplateRef<HTMLElement>('templateMenu')
+function chooseTemplate(name: string) {
+  const template = templates.find(template => template.name === name)
+  if (template !== undefined) emit('addTemplate', template)
+}
 
-const isTemplateMenuOpen = shallowRef(false)
-
-// A press outside the menu and its button closes it, as the layer menu does.
-useEventListener(
-  window,
-  'pointerdown',
-  event => {
-    const isInside =
-      event.target instanceof Node &&
-      templateMenuRef.value?.contains(event.target)
-    if (isInside !== true) isTemplateMenuOpen.value = false
-  },
-  { capture: true },
-)
-
-function chooseTemplate(template: Template) {
-  isTemplateMenuOpen.value = false
-  emit('addTemplate', template)
+function describeShape(primitive: Primitive) {
+  return {
+    id: primitive,
+    label: shapeKinds[primitive].name,
+    icon: shapeIcons[primitive],
+  }
 }
 </script>
 
@@ -107,50 +114,32 @@ function chooseTemplate(template: Template) {
       <div role="group" aria-label="Add a shape" class="flex gap-1">
         <button
           v-for="shape in shapes"
-          :key="shape.primitive"
+          :key="shape.id"
           type="button"
           class="flex items-center gap-1.5 rounded px-2.5 py-1 text-foreground hover:bg-foreground/5"
-          @click="emit('add', shape.primitive)"
+          @click="emit('add', shape.id)"
         >
           <component :is="shape.icon" class="size-3.5 text-muted-foreground" />
           {{ shape.label }}
         </button>
+        <ToolbarMenu
+          label="More shapes"
+          :icon="Shapes"
+          :items="moreShapes"
+          @choose="primitive => emit('add', primitive)"
+        />
       </div>
       <div
         role="separator"
         aria-orientation="vertical"
         class="mx-1 h-5 w-px bg-border"
       />
-      <div ref="templateMenu" class="relative">
-        <button
-          type="button"
-          class="flex items-center gap-1.5 rounded px-2.5 py-1 text-foreground hover:bg-foreground/5"
-          aria-haspopup="menu"
-          :aria-expanded="isTemplateMenuOpen"
-          @click="isTemplateMenuOpen = !isTemplateMenuOpen"
-        >
-          <LayoutTemplate class="size-3.5 text-muted-foreground" />
-          Templates
-        </button>
-        <div
-          v-if="isTemplateMenuOpen"
-          role="menu"
-          aria-label="Templates"
-          class="absolute top-full left-0 z-50 mt-2 flex min-w-56 flex-col rounded-md border border-border bg-background p-1 shadow-lg"
-          @keydown.esc.stop.prevent="isTemplateMenuOpen = false"
-        >
-          <button
-            v-for="template in templates"
-            :key="template.name"
-            type="button"
-            role="menuitem"
-            class="rounded px-2 py-1 text-left text-foreground hover:bg-foreground/10"
-            @click="chooseTemplate(template)"
-          >
-            {{ template.name }}
-          </button>
-        </div>
-      </div>
+      <ToolbarMenu
+        label="Templates"
+        :icon="LayoutTemplate"
+        :items="templateItems"
+        @choose="chooseTemplate"
+      />
     </template>
   </div>
 </template>

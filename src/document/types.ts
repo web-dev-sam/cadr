@@ -1,7 +1,21 @@
 export type Id = string
 export type Vec3 = [number, number, number]
 export type Axis = 0 | 1 | 2
-export type Primitive = 'box' | 'cylinder' | 'sphere'
+export type Primitive =
+  | 'box'
+  | 'cylinder'
+  | 'sphere'
+  | 'ellipsoid'
+  | 'dome'
+  | 'wedge'
+  | 'pyramid'
+  | 'cone'
+  | 'prism'
+  | 'tube'
+  | 'torus'
+  | 'capsule'
+  | 'slot'
+  | 'fillet'
 export type Role = 'solid' | 'hole' | 'intersect'
 export type FormulaField =
   | 'x'
@@ -11,6 +25,9 @@ export type FormulaField =
   | 'depth'
   | 'height'
   | 'radius'
+  | 'sides'
+  | 'topRadius'
+  | 'wall'
   | 'turnX'
   | 'turnY'
   | 'turnZ'
@@ -22,8 +39,10 @@ export type ShapeLayer = {
   name: string
   hidden: boolean
   primitive: Primitive
-  /** mm and degrees. Cylinder x = y = diameter, sphere all three; rotation: X, Y, Z in turn about the centre; anchor: the middle of the bottom of the box around the shape as turned. */
+  /** mm and degrees. Size: the box round the unturned shape (a cone's x is its bottom), round x = y = diameter; rotation X, Y, Z in turn about the centre; anchor: the middle of the bottom of the box round the shape as turned. */
   size: Vec3
+  /** A cone's top diameter, a prism's or pyramid's number of sides, a tube's wall; 0 for every other shape. */
+  detail: number
   anchor: Vec3
   rotation: Vec3
   edgeRadius: number

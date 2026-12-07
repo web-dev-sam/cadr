@@ -11,27 +11,62 @@ import {
 } from 'three'
 import type { Object3D } from 'three'
 
-import type { ShapeLayer } from '../../document/types'
+import type { Primitive, ShapeLayer } from '../../document/types'
+
+type Radii = (shape: ShapeLayer) => { side: number; base: number }
 
 const cornerSteps = 12
 const dotPixels = 5
 const dotTextureSize = 64
 
-/** A rectangle with rounded corners, closed; a circle when the radius is half of both sides. */
+const findEdgeRadii: Radii = ({ edgeRadius }) => ({
+  side: edgeRadius,
+  base: edgeRadius,
+})
+const findStandingRadii: Radii = ({ edgeRadius, size: [width] }) => ({
+  side: edgeRadius,
+  base: width / 2,
+})
+const findBallRadii: Radii = () => ({ side: Infinity, base: Infinity })
+/** The corner radius of each loop: round the sides, and round the base, of the shape. */
+const loopRadii: Record<Primitive, Radii> = {
+  box: findEdgeRadii,
+  wedge: findEdgeRadii,
+  pyramid: findEdgeRadii,
+  prism: findEdgeRadii,
+  fillet: findEdgeRadii,
+  cylinder: findStandingRadii,
+  cone: findStandingRadii,
+  tube: findStandingRadii,
+  dome: findStandingRadii,
+  sphere: findBallRadii,
+  ellipsoid: findBallRadii,
+  torus: ({ size: [width, , height] }) => ({
+    side: height / 2,
+    base: width / 2,
+  }),
+  capsule: ({ size: [width] }) => ({ side: width / 2, base: width / 2 }),
+  slot: ({ edgeRadius, size: [width, depth] }) => ({
+    side: edgeRadius,
+    base: Math.min(width, depth) / 2,
+  }),
+}
+
+/** A rectangle with rounded corners, closed; an ellipse when the radius reaches past both halves. */
 const listSectionPoints = (halfA: number, halfB: number, radius: number) => {
-  const corner = Math.min(radius, halfA, halfB)
+  const [cornerA, cornerB] = [Math.min(radius, halfA), Math.min(radius, halfB)]
   const centres: [number, number][] = [
-    [halfA - corner, halfB - corner],
-    [corner - halfA, halfB - corner],
-    [corner - halfA, corner - halfB],
-    [halfA - corner, corner - halfB],
+    [halfA - cornerA, halfB - cornerB],
+    [cornerA - halfA, halfB - cornerB],
+    [cornerA - halfA, cornerB - halfB],
+    [halfA - cornerA, cornerB - halfB],
   ]
   const points = centres.flatMap(([x, y], quarter) =>
     [...Array(cornerSteps + 1).keys()].map(step => {
       const angle = ((quarter + step / cornerSteps) * Math.PI) / 2
       return new Vector2(
-        x + corner * Math.cos(angle),
-        y + corner * Math.sin(angle),
+        x + cornerA * Math.cos(angle),
+        y + cornerB * Math.sin(angle),
       )
     }),
   )
@@ -59,9 +94,8 @@ export const createCentreMarks = (
   const [width, depth, height] = shape.size
   const largest = Math.max(width, depth, height)
   const lift = largest * 0.004 + 0.02
-  const isSphere = shape.primitive === 'sphere'
-  const sideRadius = isSphere ? width / 2 : shape.edgeRadius
-  const baseRadius = shape.primitive === 'box' ? shape.edgeRadius : width / 2
+  const { side: sideRadius, base: baseRadius } =
+    loopRadii[shape.primitive](shape)
   const sections = [
     {
       halves: [depth / 2, height / 2],

@@ -1,16 +1,9 @@
+import { fitShape, roundToMicron } from './shapes/fitting'
+import { findLinked, shapeKinds } from './shapes/kinds'
 import { listWithin, measureBounds } from './tree'
 import type { Axis, Doc, Id, Primitive, Role, ShapeLayer, Vec3 } from './types'
 
 const smallestSize = 0.1
-const newShapeSize = 20
-const primitiveNames: Record<Primitive, string> = {
-  box: 'Box',
-  cylinder: 'Cylinder',
-  sphere: 'Sphere',
-}
-
-// Edits add up float error; a micron is far below what a printer resolves.
-const roundToMicron = (value: number) => Math.round(value * 1000) / 1000
 
 export const nameNext = (doc: Doc, base: string, first = 1) => {
   const names = new Set(Object.values(doc.nodes).map(layer => layer.name))
@@ -29,15 +22,6 @@ const findShape = (doc: Doc, id: Id) => {
   return layer?.kind === 'shape' ? layer : undefined
 }
 
-// A radius of half the thinnest side leaves no flat face between the rounded edges; a sphere has no edges.
-const capEdgeRadius = (shape: ShapeLayer) => {
-  const [x, y, z] = shape.size
-  const thinnest =
-    shape.primitive === 'box' ? Math.min(x, y, z) : Math.min(x, z)
-  const cap = shape.primitive === 'sphere' ? 0 : thinnest / 2 - 0.01
-  shape.edgeRadius = roundToMicron(Math.max(0, Math.min(shape.edgeRadius, cap)))
-}
-
 export const addShape = (
   doc: Doc,
   id: Id,
@@ -45,19 +29,23 @@ export const addShape = (
   anchor: Vec3,
 ) => {
   if (id in doc.nodes) return
-  doc.nodes[id] = {
+  const kind = shapeKinds[primitive]
+  const shape: ShapeLayer = {
     id,
     kind: 'shape',
-    name: nameNext(doc, primitiveNames[primitive]),
+    name: nameNext(doc, kind.name),
     hidden: false,
     primitive,
-    size: [newShapeSize, newShapeSize, newShapeSize],
+    size: [...kind.size],
+    detail: kind.detail?.first ?? 0,
     anchor,
     rotation: [0, 0, 0],
     edgeRadius: 0,
     role: 'solid',
     formulas: {},
   }
+  fitShape(shape)
+  doc.nodes[id] = shape
   doc.root.unshift(id)
 }
 
@@ -88,11 +76,17 @@ export const setSize = (doc: Doc, id: Id, axis: Axis, value: number) => {
   const shape = findShape(doc, id)
   if (shape === undefined) return
   const size = roundToMicron(Math.max(value, smallestSize))
-  const isRound = shape.primitive === 'cylinder' && axis !== 2
-  const linked: Axis[] =
-    shape.primitive === 'sphere' ? [0, 1, 2] : isRound ? [0, 1] : [axis]
-  for (const index of linked) shape.size[index] = size
-  capEdgeRadius(shape)
+  for (const index of findLinked(shape.primitive, axis))
+    shape.size[index] = size
+  fitShape(shape, axis)
+}
+
+/** Sets a cone's top diameter, a prism's sides or a tube's wall; other shapes have none. */
+export const setDetail = (doc: Doc, id: Id, value: number) => {
+  const shape = findShape(doc, id)
+  if (shape === undefined) return
+  shape.detail = value
+  fitShape(shape)
 }
 
 export const setRotation = (doc: Doc, id: Id, axis: Axis, value: number) => {
@@ -104,7 +98,7 @@ export const setEdgeRadius = (doc: Doc, id: Id, radius: number) => {
   const shape = findShape(doc, id)
   if (shape === undefined) return
   shape.edgeRadius = radius
-  capEdgeRadius(shape)
+  fitShape(shape)
 }
 
 export const setRole = (doc: Doc, ids: Id[], role: Role) => {

@@ -4,8 +4,8 @@ import { applyCommand, copyLayers, renewIds } from '../commands'
 import type { Command } from '../commands'
 import { nameCopy } from '../properties'
 import { readDocument } from '../storage'
-import { measureBounds, measureHalfExtents } from '../tree'
-import type { Layer, ShapeLayer, Vec3 } from '../types'
+import { measureBounds } from '../tree'
+import type { Layer, ShapeLayer } from '../types'
 import { createTestDocument } from './testDocument'
 
 const listShapes = (nodes: Record<string, Layer>): ShapeLayer[] =>
@@ -223,30 +223,6 @@ describe('shape properties', () => {
     })
     expect(measureBounds(doc, ['base'])?.size).toEqual([40, 25, 12])
     expect(measureBounds(doc, ['peg'])?.size).toEqual([2, 2, 2])
-  })
-
-  it('measures the exact box around a turned shape, rounded edges included', () => {
-    const turnBox = (rotation: Vec3, edgeRadius: number) =>
-      measureHalfExtents({
-        primitive: 'box',
-        size: [30, 30, 70],
-        rotation,
-        edgeRadius,
-      })
-    const readAll = (half: Vec3) => half.map(value => value.toFixed(6))
-    expect(readAll(turnBox([0, 90, 0], 0))).toEqual([
-      '35.000000',
-      '15.000000',
-      '15.000000',
-    ])
-    expect(turnBox([0, 0, 45], 5)[0]).toBeCloseTo(10 * Math.SQRT2 + 5)
-    const standing = measureHalfExtents({
-      primitive: 'cylinder',
-      size: [15, 15, 1],
-      rotation: [0, 90, 0],
-      edgeRadius: 0.4,
-    })
-    expect(readAll(standing)).toEqual(['0.500000', '7.500000', '7.500000'])
   })
 
   it('reads a turned shape saved by its bottom centre before turning, keeping its middle', () => {

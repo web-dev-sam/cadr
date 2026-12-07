@@ -57,6 +57,7 @@ const enabledActions = computed((): Record<LayerAction, boolean> => {
     ungroup: props.canEdit && hasGroup,
     copy: hasSelection,
     paste: props.canEdit && props.canPaste,
+    delete: props.canEdit && hasSelection,
   }
 })
 
