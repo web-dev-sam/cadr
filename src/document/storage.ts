@@ -81,7 +81,7 @@ const readLayer = (value: unknown): Layer | undefined => {
   } = value
   if (!isVec3(rotation) || typeof edgeRadius !== 'number') return undefined
   if (typeof detail !== 'number') return undefined
-  // Intersect was called Clip until D21.
+  // Older documents call the intersect role 'clip'.
   const role = saved === 'clip' ? 'intersect' : saved
   if (role !== 'solid' && role !== 'hole' && role !== 'intersect')
     return undefined

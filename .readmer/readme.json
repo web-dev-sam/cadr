@@ -26,7 +26,7 @@
     },
     {
       "title": "Status",
-      "body": "Early. Milestones M0 to M5 of [PLAN.md](PLAN.md) are in; the M5 print check waits for a printer. The geometry runs in a web worker on [Manifold](https://manifoldcad.org) (mesh booleans compiled to WASM), and three.js draws the result."
+      "body": "Early: modelling, holes and intersects, variables, and STL, 3MF and GLB export work. The geometry runs in a web worker on [Manifold](https://manifoldcad.org) (mesh booleans compiled to WASM), and three.js draws the result."
     },
     {
       "title": "Develop",

@@ -63,7 +63,7 @@ const fieldNames: Record<FormulaField, string> = {
 }
 
 // Sides come first, since they set a prism's depth from its width; sizes, turn and edge radius come
-// before position, so a position formula holds for the final size (D14).
+// before position, so a position formula holds for the final size.
 export const formulaFields: FormulaField[] = [
   'sides',
   'width',

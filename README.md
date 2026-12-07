@@ -30,7 +30,7 @@ _A Figma-like 3D modeler in the browser, for web devs who 3D print. 🧊_
 
 ## Status
 
-Early. Milestones M0 to M5 of [PLAN.md](PLAN.md) are in; the M5 print check waits for a printer. The geometry runs in a web worker on [Manifold](https://manifoldcad.org) (mesh booleans compiled to WASM), and three.js draws the result.
+Early: modelling, holes and intersects, variables, and STL, 3MF and GLB export work. The geometry runs in a web worker on [Manifold](https://manifoldcad.org) (mesh booleans compiled to WASM), and three.js draws the result.
 
 ## Develop
 

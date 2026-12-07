@@ -1,8 +1,7 @@
 # cadr
 
 A Figma-like parametric 3D modeler for web devs who 3D print. Vue 3 shell, three.js viewport, Manifold
-(mesh booleans, WASM) kernel in a worker. What gets built and when: `PLAN.md`; read the current
-milestone and the decision log before deciding anything a user sees.
+(mesh booleans, WASM) kernel in a worker.
 
 ## Layout
 
@@ -10,7 +9,7 @@ milestone and the decision log before deciding anything a user sees.
 src/
   main.ts  styles.css     the root; styles.css holds the theme tokens
   app/                    Vue components; composables/ for their stateful workflows
-  stores/                 Pinia, once state crosses components (PLAN.md tech stack)
+  stores/                 Pinia, once state crosses components
   viewport/               three.js scene, camera, picking, gizmos          no Vue
   document/               doc types, commands, undo/redo, parameters       no Vue
   kernel/                 worker, Manifold solids, cut planner, comlink API    no Vue
@@ -70,4 +69,4 @@ these win: no provide/inject, the size limits, the reading order, no Options API
 Vitest; `@testing-library/vue` with happy-dom arrives with the first component test, by role and
 accessible name as a person meets the page. Core folders test as plain TypeScript. One test per
 behaviour, at the layer that owns it. Playwright runs the milestone demo scripts once a milestone
-needs it (PLAN.md tech stack).
+needs it.
