@@ -55,7 +55,7 @@ const measureSphere = (targets: readonly Object3D[]) =>
   measureShown(targets).getBoundingSphere(new Sphere())
 
 /**
- * Keeps the camera on the focused shape: left-drag orbits around its centre, the wheel moves towards
+ * Keeps the camera on the focused shape: left- or middle-drag orbits around its centre, the wheel moves towards
  * it, and the camera never goes inside it nor so far that the scene is lost.
  */
 export const startNavigation = ({
@@ -70,7 +70,7 @@ export const startNavigation = ({
 }: NavigationSetup): Navigation => {
   const { ACTION } = CameraControls
   controls.mouseButtons.left = ACTION.ROTATE
-  controls.mouseButtons.middle = ACTION.NONE
+  controls.mouseButtons.middle = ACTION.ROTATE
   controls.mouseButtons.right = ACTION.NONE
   controls.mouseButtons.wheel = ACTION.DOLLY
   controls.touches.one = ACTION.TOUCH_ROTATE

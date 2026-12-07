@@ -123,7 +123,7 @@ Day estimates assume focused work. Each milestone: **Goal → Build → Your che
 **Goal:** navigating the 3D view feels obvious to a Figma user.
 **Build:**
 - Turntable camera that orbits and zooms around the focused shape, no roll. Click a shape to focus it: the camera slides over to it, keeping its angle and zoom. Click empty space, `Esc` or `Shift+1` to frame everything. The camera never enters the focused shape nor drifts so far that the scene is lost.
-- Mouse: left-drag orbit, scroll zoom. Keyboard: arrows orbit, `+`/`-` zoom.
+- Mouse: left- or middle-drag orbit, scroll zoom. Keyboard: arrows orbit, `+`/`-` zoom.
 - Trackpad: later (D10).
 - View cube (click to snap, drag to orbit), floor grid, soft shadow.
 - `Shift+1` fit all. `Shift+2` fit selection moves to M2, where selection exists.
