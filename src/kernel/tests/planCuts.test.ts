@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import { applyCommand } from '../../document/commands'
 import type { Command } from '../../document/commands'
-import { createTestDocument } from '../../document/testDocument'
+import { createTestDocument } from '../../document/tests/testDocument'
 import { measureHalfExtents } from '../../document/tree'
 import type { Axis, Role, Vec3 } from '../../document/types'
 import type { MeshBuffers } from '../api'

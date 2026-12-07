@@ -1,4 +1,4 @@
-import type { Doc, Primitive, ShapeLayer, Vec3 } from './types'
+import type { Doc, Primitive, ShapeLayer, Vec3 } from '../types'
 
 const createShape = (
   id: string,
@@ -30,7 +30,7 @@ const shapes = [
   createShape('peg', 'Peg', 'cylinder', [2, 2, 2], [-75, -35, 12]),
 ]
 
-/** Three boxes of different sizes and a 2 mm peg on the smallest: the first document. */
+/** Three boxes of different sizes and a 2 mm peg on the smallest: the scene most tests start from. */
 export const createTestDocument = (): Doc => ({
   nodes: Object.fromEntries(shapes.map(shape => [shape.id, shape])),
   root: shapes.map(shape => shape.id),

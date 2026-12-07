@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { applyCommand } from '../../document/commands'
 import type { Command } from '../../document/commands'
-import { createTestDocument } from '../../document/testDocument'
+import { createTestDocument } from '../../document/tests/testDocument'
 import type { MeshBuffers } from '../../kernel/api'
 import { writeGlb } from '../gltf'
 import { planExport } from '../planExport'

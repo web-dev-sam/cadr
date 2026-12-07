@@ -4,9 +4,9 @@ import { applyCommand, copyLayers, renewIds } from '../commands'
 import type { Command } from '../commands'
 import { nameCopy } from '../properties'
 import { readDocument } from '../storage'
-import { createTestDocument } from '../testDocument'
 import { measureBounds, measureHalfExtents } from '../tree'
 import type { Layer, ShapeLayer, Vec3 } from '../types'
+import { createTestDocument } from './testDocument'
 
 const listShapes = (nodes: Record<string, Layer>): ShapeLayer[] =>
   Object.values(nodes).flatMap(layer => (layer.kind === 'shape' ? [layer] : []))

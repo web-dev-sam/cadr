@@ -10,16 +10,16 @@ import {
   startHistory,
   undoCommand,
 } from '../../document/history'
+import { createStartDocument } from '../../document/startDocument'
 import { readDocument } from '../../document/storage'
-import { createTestDocument } from '../../document/testDocument'
 import type { Doc } from '../../document/types'
 
 /** The document and its undo history; every change is a command, and the latest state stays saved in the browser. */
 export const useDocument = () => {
-  const saved = useLocalStorage<Doc>('cadr.document', createTestDocument(), {
+  const saved = useLocalStorage<Doc>('cadr.document', createStartDocument(), {
     shallow: true,
     serializer: {
-      read: text => readDocument(text) ?? createTestDocument(),
+      read: text => readDocument(text) ?? createStartDocument(),
       write: doc => JSON.stringify(doc),
     },
   })

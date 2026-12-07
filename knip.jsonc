@@ -1,6 +1,11 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
   // `!` marks production code: `knip --production` counts only these files, so code that only tests
-  // reach shows as unused.
-  "project": ["src/**/*.{ts,vue,css}!", "lint/**/*.{ts,js}", "*.ts"],
+  // reach shows as unused. A `tests/` folder holds tests and the scenes they share.
+  "project": [
+    "src/**/*.{ts,vue,css}!",
+    "!src/**/tests/**!",
+    "lint/**/*.{ts,js}",
+    "*.ts",
+  ],
 }

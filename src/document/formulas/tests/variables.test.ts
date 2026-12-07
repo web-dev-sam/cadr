@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { applyCommand, copyLayers, renewIds } from '../../commands'
 import type { Command } from '../../commands'
 import { runCommand, startHistory, undoCommand } from '../../history'
-import { createTestDocument } from '../../testDocument'
+import { createTestDocument } from '../../tests/testDocument'
 import type { Doc } from '../../types'
 import { checkVariable } from '../variables'
 

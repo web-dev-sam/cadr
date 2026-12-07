@@ -324,6 +324,7 @@ Only reopened with new evidence (see rule 4).
 | D20 | A clip is a mask: not drawn in view mode, not printed, not checked against the bed; a group of only clips is one clip of its parent's group | Using it, a clip that stays printed and a group set to Clip that masked nothing outside itself felt wrong; Figma's mask hides itself. To keep the masking shape, keep a solid copy next to the clip | 2026-12-06 |
 | D21 | Clip is renamed Intersect, in the switch, the layers panel and the saved document; documents saved with Clip read as Intersect | Your call: the name says the boolean it does. Documents saved in the browser keep their shapes' role | 2026-12-07 |
 | D22 | Icons come from Iconify sets through `unplugin-icons`: lucide for the interface, gis for the roles (Hole `gis:sym-difference`, Intersect `gis:intersection`), shown left of the switch labels and beside the layer name | Your call: the boolean diagrams say what each role does at a glance | 2026-12-07 |
+| D23 | A first visit opens one 20 mm cube named Cube in the plate centre, like Blender's default scene; the three boxes and peg of M1 stay as the scene tests start from | Your call: a new model starts from one shape to change, not a test scene to clear away | 2026-12-07 |
 
 ---
 
