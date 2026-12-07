@@ -1,4 +1,4 @@
-import { onWatcherCleanup, toValue, watch } from 'vue'
+import { nextTick, onWatcherCleanup, toValue, watch } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 
 import { useElementSize } from '@vueuse/core'
@@ -60,9 +60,23 @@ export const useViewport = ({
     shown => viewport?.showDocument(shown),
   )
 
+  // Another document's first meshes may arrive later than the document; the camera waits for them.
+  let isAwaitingFocus = false
+  const focusOnceShown = () => {
+    const shown = toValue(meshes)
+    const ids = Object.keys(toValue(doc).nodes)
+    if (!isAwaitingFocus || (ids.length > 0 && !ids.some(id => id in shown)))
+      return
+    isAwaitingFocus = false
+    viewport?.focusAll()
+  }
+
   watch(
     () => toValue(meshes),
-    shown => viewport?.showMeshes(shown),
+    shown => {
+      viewport?.showMeshes(shown)
+      focusOnceShown()
+    },
   )
 
   watch(
@@ -84,6 +98,12 @@ export const useViewport = ({
   })
 
   return {
+    /** Frames everything once the document now shown is drawn. */
+    focusAllWhenShown: async () => {
+      isAwaitingFocus = true
+      await nextTick()
+      focusOnceShown()
+    },
     focusAll,
     focusLayer: (id: Id) => viewport?.focusLayer(id),
     followSelection: () => viewport?.followSelection(),

@@ -26,7 +26,7 @@ _A Figma-like 3D modeler in the browser, for web devs who 3D print. 🧊_
 - Turntable camera that orbits the focused shape, a view cube, `Shift+1` to frame everything, `Shift+2` to frame the selection.
 - Move tool (`M`) on the plane, or along an axis with `Shift`, snapping to the grid and to other shapes' sides and centres.
 - Hold `Alt` over a shape to see its name, position, size and rotation.
-- Undo and redo for every change. The document saves itself in the browser.
+- Undo and redo for every change. Several documents, listed above the layers; each saves itself in the browser.
 
 ## Status
 

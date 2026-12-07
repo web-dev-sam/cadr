@@ -119,10 +119,7 @@ function chooseAction(action: LayerAction) {
 </script>
 
 <template>
-  <section
-    aria-label="Layers"
-    class="flex flex-col border-r border-border bg-background text-sm"
-  >
+  <section aria-label="Layers" class="flex flex-col bg-background text-sm">
     <h2 class="px-3 pt-3 pb-2 text-xs font-medium text-muted-foreground">
       Layers
     </h2>

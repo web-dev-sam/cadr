@@ -10,17 +10,19 @@ import InspectBox from './InspectBox.vue'
 import type { LayerAction } from './LayerMenu.vue'
 import LayersPanel from './LayersPanel.vue'
 import StatusLine from './StatusLine.vue'
-import { useDocument } from './composables/useDocument'
 import { useEditMode } from './composables/useEditMode'
 import { useKernelMeshes } from './composables/useKernelMeshes'
 import { useLayers } from './composables/useLayers'
 import { useViewport } from './composables/useViewport'
+import DocumentMenu from './documents/DocumentMenu.vue'
+import { useDocuments } from './documents/useDocuments'
 import PrintPanel from './print/PrintPanel.vue'
 import { usePrint } from './print/usePrint'
 import PropertyPane from './properties/PropertyPane.vue'
 import Toolbar from './toolbar/Toolbar.vue'
 
-const { doc, run, previewCommand, undo, redo } = useDocument()
+const documents = useDocuments()
+const { doc, entries, openId, run, previewCommand, undo, redo } = documents
 // Edit mode only calls the viewport on a key or click, once the viewport exists.
 const edit = useEditMode({
   startMove: () => viewport.startMove(),
@@ -97,6 +99,19 @@ function chooseLayer(id: Id, isAdding: boolean) {
   if (!isAdding) viewport.focusLayer(id)
 }
 
+// Another document drops the selection and a move in progress, and the camera frames it.
+function switchDocument(action: () => void) {
+  edit.stopMoving()
+  layers.selectLayer(undefined)
+  action()
+  void viewport.focusAllWhenShown()
+}
+
+function removeDocument(id: Id) {
+  if (id === openId.value) switchDocument(() => documents.remove(id))
+  else documents.remove(id)
+}
+
 function addShape(primitive: Primitive) {
   const id = crypto.randomUUID()
   change({ type: 'add', payload: { id, primitive, anchor: [0, 0, 0] } })
@@ -139,19 +154,30 @@ async function followPosition(command: Command | undefined) {
 
 <template>
   <main class="flex h-dvh overflow-hidden">
-    <LayersPanel
-      class="w-60 shrink-0"
-      :doc="doc"
-      :selection="selection"
-      :can-edit="mode !== 'view'"
-      :can-paste="hasClipboard"
-      @select="chooseLayer"
-      @rename="layers.renameLayer"
-      @set-hidden="layers.setHidden"
-      @reorder="layers.reorderLayers"
-      @act="action => layerActions[action]()"
-      @hover="viewport.showHovered"
-    />
+    <aside class="flex w-60 shrink-0 flex-col border-r border-border">
+      <DocumentMenu
+        :documents="entries"
+        :open-id="openId"
+        @open="id => switchDocument(() => documents.open(id))"
+        @create="switchDocument(documents.create)"
+        @copy="switchDocument(documents.copy)"
+        @rename="documents.rename"
+        @remove="removeDocument"
+      />
+      <LayersPanel
+        class="min-h-0 flex-1"
+        :doc="doc"
+        :selection="selection"
+        :can-edit="mode !== 'view'"
+        :can-paste="hasClipboard"
+        @select="chooseLayer"
+        @rename="layers.renameLayer"
+        @set-hidden="layers.setHidden"
+        @reorder="layers.reorderLayers"
+        @act="action => layerActions[action]()"
+        @hover="viewport.showHovered"
+      />
+    </aside>
     <div class="relative min-w-0 flex-1">
       <canvas
         ref="canvas"
