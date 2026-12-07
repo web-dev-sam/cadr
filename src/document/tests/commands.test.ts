@@ -164,8 +164,12 @@ it('makes every shape inside a group a hole', () => {
   })
 })
 
-it('reads back a saved document and rejects a broken tree', () => {
-  const saved = runAll(groupSmallParts)
+it('reads back a saved document with every role, and rejects a broken tree', () => {
+  const saved = runAll(
+    groupSmallParts,
+    { type: 'setRole', payload: { ids: ['peg'], role: 'clip' } },
+    { type: 'setRole', payload: { ids: ['small-box'], role: 'hole' } },
+  )
   expect(readDocument(JSON.stringify(saved))).toEqual(saved)
   const looped = structuredClone(saved)
   looped.root = ['large-box', 'tall-box']
