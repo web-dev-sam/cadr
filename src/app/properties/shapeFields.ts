@@ -1,4 +1,5 @@
 import type { Command } from '../../document/commands'
+import type { Outcome } from '../../document/formulas/expression'
 import { findLinked, shapeKinds } from '../../document/shapes/kinds'
 import type { FormulaField, ShapeLayer } from '../../document/types'
 import type { AxisGuide } from '../../viewport/moveTool'
@@ -16,10 +17,11 @@ export type Field = {
   createCommand: (value: number) => Command
   formula: string | undefined
   createFormulaCommand: ((text: string) => Command) | undefined
+  checkFormula: ((text: string) => Outcome) | undefined
 }
 type Kept = (
   field: FormulaField,
-) => Pick<Field, 'formula' | 'createFormulaCommand'>
+) => Pick<Field, 'formula' | 'createFormulaCommand' | 'checkFormula'>
 
 export const listShapeFields = (shape: ShapeLayer, readKept: Kept) => {
   const { id, primitive, size, detail, edgeRadius } = shape

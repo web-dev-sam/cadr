@@ -1,7 +1,4 @@
-import {
-  applyShapeFormulas,
-  readValues,
-} from '../document/formulas/shapeFormulas'
+import { evaluateFormulas } from '../document/formulas/solve'
 import { setEdgeRadius } from '../document/properties'
 import type {
   Doc,
@@ -40,14 +37,14 @@ const sideWall = '$board_width/2 + $clearance + $wall/2'
 
 // Ports along the long side, centred this far from the board's left end, then along the right end.
 const frontPorts: [string, number, number][] = [
-  ['USB-C power', 11.2, 10],
-  ['Micro HDMI 0', 26, 8],
-  ['Micro HDMI 1', 39.5, 8],
+  ['USB_C_power', 11.2, 10],
+  ['Micro_HDMI_0', 26, 8],
+  ['Micro_HDMI_1', 39.5, 8],
   ['Audio', 54, 7],
 ]
 const sidePorts: [string, number, number][] = [
-  ['USB 2.0', 9, 15],
-  ['USB 3.0', 27, 15],
+  ['USB_2', 9, 15],
+  ['USB_3', 27, 15],
   ['Ethernet', 45.75, 17],
 ]
 const holeXs = [`${leftEnd} + 3.5`, `${leftEnd} + 61.5`]
@@ -118,7 +115,7 @@ const createPorts = () => [
   ),
   createShape(
     'micro-sd',
-    'microSD card',
+    'microSD_card',
     'box',
     [1, 13, boardTop - floor],
     floor,
@@ -128,7 +125,7 @@ const createPorts = () => [
 ]
 
 const createLayers = () =>
-  createGroup('case', 'Raspberry Pi 4 case', [
+  createGroup('case', 'Raspberry_Pi_4_case', [
     createGroup('shell', 'Shell', [
       createShape('walls', 'Walls', 'box', [1, 1, outerHeight], 0, {
         width: '$board_width + 2*($clearance + $wall)',
@@ -154,7 +151,7 @@ const createLayers = () =>
       corners.map((corner, index) =>
         createShape(
           `standoff-${index}`,
-          `Standoff ${index + 1}`,
+          `Standoff_${index + 1}`,
           'tube',
           [6, 6, standoffHeight],
           floor,
@@ -167,11 +164,11 @@ const createLayers = () =>
     // M2.5 × 6 mm screws go down through the board and standoffs into nuts pressed in from below.
     createGroup(
       'screw-holes',
-      'Screw holes',
+      'Screw_holes',
       corners.map((corner, index) =>
         createShape(
           `screw-${index}`,
-          `Screw hole ${index + 1}`,
+          `Screw_hole_${index + 1}`,
           'cylinder',
           [2.7, 2.7, floor + 2],
           -1,
@@ -182,11 +179,11 @@ const createLayers = () =>
     ),
     createGroup(
       'nut-traps',
-      'Nut traps',
+      'Nut_traps',
       corners.map((corner, index) =>
         createShape(
           `nut-${index}`,
-          `Nut trap ${index + 1}`,
+          `Nut_trap_${index + 1}`,
           'prism',
           [6.235, 5.4, floor + 1.5],
           -1,
@@ -205,7 +202,7 @@ export const createRaspberryPi4Case = (): Doc => {
     root: ['case'],
     variables: structuredClone(variables),
   }
-  applyShapeFormulas(doc, readValues(doc))
+  evaluateFormulas(doc, true)
   setEdgeRadius(doc, 'walls', 1)
   return doc
 }

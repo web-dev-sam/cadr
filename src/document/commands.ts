@@ -1,4 +1,7 @@
+import { nameNext } from './formulas/names'
+import { renameLayer, renamePasted } from './formulas/renaming'
 import { releaseFormulas, setFormula } from './formulas/shapeFormulas'
+import { evaluateFormulas } from './formulas/solve'
 import {
   addVariable,
   collectVariables,
@@ -10,8 +13,6 @@ import {
 import {
   addShape,
   moveShapes,
-  nameCopy,
-  nameNext,
   setDetail,
   setEdgeRadius,
   setPosition,
@@ -159,26 +160,24 @@ export const renewIds = (clip: Doc, createId: () => Id): Doc => {
   return { nodes, root: clip.root.map(swap), variables: clip.variables }
 }
 
-/** Adds the copied layers at the end of `parent`, the top level without one; the outermost are numbered on ("X" becomes "X 1"). */
+/** Adds the copied layers at the end of `parent`, the top level without one, each under a name of its own. */
 const pasteLayers = (doc: Doc, clip: Doc, parent: Id | undefined) => {
   if (Object.keys(clip.nodes).some(id => id in doc.nodes)) return
   if (parent !== undefined && doc.nodes[parent]?.kind !== 'group') return
-  Object.assign(doc.nodes, structuredClone(clip.nodes))
-  for (const id of clip.root) {
-    const layer = doc.nodes[id]
-    if (layer !== undefined) layer.name = nameCopy(doc, layer.name)
-  }
-  listChildren(doc, parent).push(...clip.root)
-  pasteVariables(doc, clip.variables, clip.root)
+  const pasted = structuredClone(clip)
+  renamePasted(doc, pasted)
+  Object.assign(doc.nodes, pasted.nodes)
+  listChildren(doc, parent).push(...pasted.root)
+  pasteVariables(doc, pasted.variables)
 }
 
 const changeLayer = (doc: Doc, command: Command) => {
-  if (command.type !== 'rename' && command.type !== 'setHidden') return
-  const layer = doc.nodes[command.payload.id]
-  if (layer === undefined) return
-  if (command.type === 'setHidden') layer.hidden = command.payload.hidden
-  else if (command.payload.name.trim() !== '')
-    layer.name = command.payload.name.trim()
+  if (command.type === 'rename')
+    renameLayer(doc, command.payload.id, command.payload.name.trim())
+  else if (command.type === 'setHidden') {
+    const layer = doc.nodes[command.payload.id]
+    if (layer !== undefined) layer.hidden = command.payload.hidden
+  }
 }
 
 const changeFormulas = (doc: Doc, command: Command) => {
@@ -219,10 +218,11 @@ const changeDocument = (doc: Doc, command: Command) => {
   else changeFormulas(doc, command)
 }
 
-/** The document after `command`; the one passed in is left as it was. */
+/** The document after `command`, every formula worked out again; the one passed in is left as it was. */
 export const applyCommand = (doc: Doc, command: Command): Doc => {
   const draft = structuredClone(doc)
   changeDocument(draft, command)
   releaseFormulas(draft, command)
+  evaluateFormulas(draft, false)
   return draft
 }

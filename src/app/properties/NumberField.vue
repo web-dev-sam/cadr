@@ -5,6 +5,7 @@ import { isFormula } from '../../document/formulas/expression'
 import type { Outcome } from '../../document/formulas/expression'
 import type { Axis } from '../../document/types'
 import { useSuggestions } from './useSuggestions'
+import type { Words } from './useSuggestions'
 
 const axisClasses: Record<Axis, string> = {
   0: 'group-hover/field:text-axis-x',
@@ -25,8 +26,8 @@ const props = defineProps<{
   axis: Axis | undefined
   /** What typed text comes to, or why it can't be read. */
   evaluate: (text: string) => Outcome
-  /** The variables offered once a `$` is typed. */
-  names: readonly string[]
+  /** What typing offers: variables after `$`, layers, and a layer's fields after `Name.`. */
+  words: Words
 }>()
 
 const emit = defineEmits<{
@@ -38,8 +39,8 @@ const emit = defineEmits<{
 }>()
 
 const inputRef = useTemplateRef<HTMLInputElement>('input')
-const { suggestions, chosen, readTyped, close, moveChoice, pick } =
-  useSuggestions(inputRef, () => props.names)
+const { suggestions, mark, chosen, readTyped, close, moveChoice, pick } =
+  useSuggestions(inputRef, () => props.words)
 
 const isEditing = shallowRef(false)
 /** What the input holds: what is being typed, else the formula or number. */
@@ -262,7 +263,7 @@ function readStep(event: { shiftKey: boolean; altKey: boolean }) {
     <ul
       v-if="suggestions.length > 0"
       role="listbox"
-      :aria-label="`Variables for ${name}`"
+      :aria-label="`Suggestions for ${name}`"
       class="absolute top-8 right-0 left-0 z-10 flex flex-col rounded-md border border-border bg-background p-0.5"
     >
       <li
@@ -274,7 +275,7 @@ function readStep(event: { shiftKey: boolean; altKey: boolean }) {
         :class="index === chosen ? 'bg-foreground/10' : ''"
         @pointerdown.prevent="pickName(suggestion)"
       >
-        ${{ suggestion }}
+        {{ mark }}{{ suggestion }}
       </li>
     </ul>
   </div>

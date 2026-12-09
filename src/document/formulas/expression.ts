@@ -4,6 +4,7 @@ export type Outcome =
 
 export type Context = {
   values: ReadonlyMap<string, number>
+  read?: (layer: string, field: string) => Outcome
   /** What text starting with +, * or / works on; without it, such text is read as it stands. */
   current?: number
   /** What `50%` is half of; without it, `%` is refused. */
@@ -18,8 +19,9 @@ type Reader = {
 }
 
 const tokenPattern =
-  /\$[A-Za-z]\w*|mm|°|[A-Za-z_]\w*|\d*\.?\d+|[-+*/()%]|\s+|./g
+  /\$[A-Za-z]\w*|[A-Za-z]\w*\.[A-Za-z]\w*|mm|°|[A-Za-z_]\w*|\d*\.?\d+|[-+*/()%]|\s+|./g
 const namePattern = /\$[A-Za-z]\w*/g
+const layerNamePattern = /(?<![\w$.])[A-Za-z]\w*(?=\.[A-Za-z])/g
 
 const splitTokens = (text: string) =>
   (text.replace(/,/g, '.').match(tokenPattern) ?? []).filter(
@@ -31,6 +33,14 @@ const isNumber = (token: string | undefined) =>
 
 const readNext = (reader: Reader) => reader.tokens[reader.at]
 
+const isReference = (token: string | undefined) =>
+  token !== undefined && /^[A-Za-z]\w*\.[A-Za-z]/.test(token)
+
+const splitReference = (token: string) => {
+  const [layer = '', field = ''] = token.split('.')
+  return { layer, field }
+}
+
 const parseOperand = (reader: Reader): number => {
   const token = readNext(reader)
   reader.at += 1
@@ -40,8 +50,8 @@ const parseOperand = (reader: Reader): number => {
     reader.at += 1
     return value
   }
-  if (token?.startsWith('$'))
-    return reader.values.get(token.slice(1)) ?? Number.NaN
+  if (token?.startsWith('$') || isReference(token))
+    return reader.values.get(token ?? '') ?? Number.NaN
   return isNumber(token) ? Number(token) : Number.NaN
 }
 
@@ -95,24 +105,34 @@ const rejectWith = (reason: string): Outcome => ({ ok: false, reason })
 
 const isRelative = (tokens: string[]) => /^[+*/]$/.test(tokens[0] ?? '')
 
-/** Arithmetic typed into a field: + - * / and brackets, `$name` for a variable, units and spaces
- * ignored. Starting with +, * or / works on `current`, so `+10` moves ten further and `/2` halves. */
+/** Arithmetic typed into a field: + - * / and brackets, `$name` for a variable, `Name.field` for a layer's
+ * field, units and spaces ignored. Starting with +, * or / works on `current`, so `+10` moves ten further. */
 export const evaluateExpression = (text: string, context: Context): Outcome => {
   let tokens = splitTokens(text)
   if (tokens.length === 0) return rejectWith('Type a number or a formula')
-  const word = tokens.find(token => /^[A-Za-z_]/.test(token))
-  if (word !== undefined) return rejectWith(`Write a variable as $${word}`)
+  const word = tokens.find(token => /^[A-Za-z_]\w*$/.test(token))
+  if (word !== undefined)
+    return rejectWith(`Write a variable as $${word}, a layer as ${word}.x`)
   const unknown = tokens.find(
     token => token.startsWith('$') && !context.values.has(token.slice(1)),
   )
   if (unknown !== undefined)
     return rejectWith(`There is no variable ${unknown}`)
+  const values = new Map(
+    [...context.values].map(([name, value]) => [`$${name}`, value]),
+  )
+  for (const token of tokens.filter(isReference)) {
+    const { layer, field } = splitReference(token)
+    const outcome =
+      context.read?.(layer, field) ?? rejectWith(`There is no layer ${layer}`)
+    if (!outcome.ok) return outcome
+    values.set(token, outcome.value)
+  }
   if (tokens.includes('%') && context.percentOf === undefined)
     return rejectWith('This field has no size to take % of')
   if (isRelative(tokens) && context.current !== undefined)
     tokens = [...splitTokens(context.current.toFixed(6)), ...tokens]
-  const { values, percentOf } = context
-  const reader: Reader = { tokens, at: 0, percentOf, values }
+  const reader: Reader = { tokens, at: 0, percentOf: context.percentOf, values }
   const value = parseSum(reader)
   if (reader.at !== tokens.length || Number.isNaN(value))
     return rejectWith('Not a number or a formula')
@@ -143,3 +163,11 @@ export const renameInFormula = (text: string, name: string, newName: string) =>
   text.replace(namePattern, token =>
     token === `$${name}` ? `$${newName}` : token,
   )
+
+export const listReferences = (text: string) =>
+  [...new Set(splitTokens(text).filter(isReference))].map(splitReference)
+
+export const renameReferences = (
+  text: string,
+  names: ReadonlyMap<string, string>,
+) => text.replace(layerNamePattern, name => names.get(name) ?? name)

@@ -5,7 +5,9 @@ import {
   isFormula,
   listNames,
   renameInFormula,
+  renameReferences,
 } from '../expression'
+import type { Outcome } from '../expression'
 
 const values = new Map([
   ['model_width', 80],
@@ -69,7 +71,10 @@ it.each([
 describe('says why it refuses', () => {
   it.each([
     ['$model_wdth', 'There is no variable $model_wdth'],
-    ['model_width', 'Write a variable as $model_width'],
+    [
+      'model_width',
+      'Write a variable as $model_width, a layer as model_width.x',
+    ],
     ['50%', 'This field has no size to take % of'],
     ['2*', 'Not a number or a formula'],
     ['1/0', 'Divides by zero'],
@@ -97,5 +102,19 @@ it('lists and renames the variables a formula uses, whole names only', () => {
   expect(listNames(text)).toEqual(['wall', 'wall_inner'])
   expect(renameInFormula(text, 'wall', 'side')).toBe(
     '$side + $wall_inner * $side',
+  )
+})
+
+it('reads a layer field through the reader, and renames whole layer names only', () => {
+  const read = (layer: string, field: string): Outcome =>
+    layer === 'Lid' && field === 'top'
+      ? { ok: true, value: 12 }
+      : { ok: false, reason: `There is no layer ${layer}` }
+  expect(evaluateExpression('Lid.top + $wall', { values, read })).toEqual({
+    ok: true,
+    value: 14,
+  })
+  expect(renameReferences('Lid.top + Lid_2.y', new Map([['Lid', 'Cap']]))).toBe(
+    'Cap.top + Lid_2.y',
   )
 })

@@ -1,21 +1,10 @@
+import { nameNext } from './formulas/names'
 import { fitShape, roundToMicron } from './shapes/fitting'
 import { findLinked, shapeKinds } from './shapes/kinds'
 import { listWithin, measureBounds } from './tree'
 import type { Axis, Doc, Id, Primitive, Role, ShapeLayer, Vec3 } from './types'
 
 const smallestSize = 0.1
-
-export const nameNext = (doc: Doc, base: string, first = 1) => {
-  const names = new Set(Object.values(doc.nodes).map(layer => layer.name))
-  let number = first
-  while (names.has(`${base} ${number}`)) number += 1
-  return `${base} ${number}`
-}
-
-export const nameCopy = (doc: Doc, name: string) => {
-  const [, base = name, number = '0'] = /^(.*\S) (\d+)$/.exec(name) ?? []
-  return nameNext(doc, base, Number(number) + 1)
-}
 
 const findShape = (doc: Doc, id: Id) => {
   const layer = doc.nodes[id]

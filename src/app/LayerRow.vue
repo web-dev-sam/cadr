@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, useTemplateRef, watch } from 'vue'
+import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 import IntersectIcon from '~icons/gis/intersection'
 import HoleIcon from '~icons/gis/sym-difference'
 import ChevronDown from '~icons/lucide/chevron-down'
@@ -27,6 +27,8 @@ const props = defineProps<{
   isDimmed: boolean
   isRenaming: boolean
   canEdit: boolean
+  /** Why a name is refused, if it is. */
+  checkName: (name: string) => string | undefined
   dropPlace: DropPlace | undefined
 }>()
 
@@ -41,6 +43,9 @@ const emit = defineEmits<{
 
 const nameInputRef = useTemplateRef<HTMLInputElement>('nameInput')
 
+/** Why the name typed was refused; it stays until fixed or Esc. */
+const nameProblem = shallowRef<string>()
+
 const icon = computed(() =>
   props.layer.kind === 'group' ? Group : shapeIcons[props.layer.primitive],
 )
@@ -53,9 +58,13 @@ const rowClass = computed(() => [
 ])
 const indent = computed(() => ({ paddingLeft: `${props.depth * 12 + 4}px` }))
 
+// Set once, not bound: a refused name stays in the field to fix, through the re-render its reason brings.
 watch(nameInputRef, input => {
-  input?.focus()
-  input?.select()
+  nameProblem.value = undefined
+  if (input === null) return
+  input.value = props.layer.name
+  input.focus()
+  input.select()
 })
 
 function startRenaming() {
@@ -63,7 +72,11 @@ function startRenaming() {
 }
 
 function finishRenaming() {
-  if (nameInputRef.value !== null) emit('rename', nameInputRef.value.value)
+  if (nameInputRef.value === null) return
+  const name = nameInputRef.value.value.trim()
+  nameProblem.value =
+    name === props.layer.name ? undefined : props.checkName(name)
+  if (nameProblem.value === undefined) emit('rename', name)
 }
 </script>
 
@@ -73,7 +86,7 @@ function finishRenaming() {
     :aria-selected="isSelected"
     :aria-level="depth + 1"
     :aria-expanded="layer.kind === 'group' ? !isCollapsed : undefined"
-    class="group/row flex h-7 items-center gap-1 pr-1 select-none"
+    class="group/row relative flex h-7 items-center gap-1 pr-1 select-none"
     :class="rowClass"
     :style="indent"
     @click="emit('select', $event.shiftKey)"
@@ -101,14 +114,17 @@ function finishRenaming() {
     <input
       v-if="isRenaming"
       ref="nameInput"
-      class="min-w-0 flex-1 rounded-sm border border-border bg-background px-1 outline-none"
+      class="min-w-0 flex-1 rounded-sm border bg-background px-1 outline-none"
+      :class="
+        nameProblem === undefined ? 'border-border' : 'border-destructive'
+      "
+      :aria-invalid="nameProblem !== undefined"
       autocomplete="off"
       data-1p-ignore
       data-lpignore="true"
       data-bwignore
       data-protonpass-ignore
       data-form-type="other"
-      :value="layer.name"
       :aria-label="`Name of ${layer.name}`"
       @click.stop
       @keydown.enter="finishRenaming"
@@ -125,6 +141,13 @@ function finishRenaming() {
         >, {{ role }}</span
       >
     </span>
+    <p
+      v-if="isRenaming && nameProblem !== undefined"
+      role="alert"
+      class="absolute top-full right-1 left-1 z-10 rounded-md border border-destructive bg-background px-1.5 py-1 text-xs text-destructive"
+    >
+      {{ nameProblem }}
+    </p>
     <HoleIcon
       v-if="role === 'hole'"
       class="size-3 shrink-0 text-muted-foreground"

@@ -2,8 +2,12 @@
 import { computed } from 'vue'
 
 import type { Command } from '../../document/commands'
-import { evaluateExpression } from '../../document/formulas/expression'
-import { readValues } from '../../document/formulas/shapeFormulas'
+import {
+  evaluateExpression,
+  isFormula,
+} from '../../document/formulas/expression'
+import { checkFormula } from '../../document/formulas/shapeFormulas'
+import { createContext } from '../../document/formulas/solve'
 import { listWithin, measureBounds } from '../../document/tree'
 import type {
   Axis,
@@ -19,6 +23,7 @@ import RoleSwitch from './RoleSwitch.vue'
 import VariablesSection from './VariablesSection.vue'
 import { listShapeFields } from './shapeFields'
 import type { Field } from './shapeFields'
+import { listWords } from './useSuggestions'
 
 const axes: Axis[] = [0, 1, 2]
 const axisLabels = ['X', 'Y', 'Z']
@@ -65,8 +70,8 @@ const role = computed((): Role | 'mixed' | undefined => {
   const [only] = roles
   return roles.size > 1 ? 'mixed' : only
 })
-const values = computed(() => readValues(props.doc))
-const names = computed(() => props.doc.variables.map(({ name }) => name))
+const context = computed(() => createContext(props.doc))
+const words = computed(() => listWords(props.doc))
 
 const positionFields = computed((): Field[] => {
   const bounds = measureBounds(props.doc, props.selection)
@@ -127,22 +132,29 @@ const sections = computed(() =>
 function createFormula(
   field: FormulaField | undefined,
   isShown = true,
-): Pick<Field, 'formula' | 'createFormulaCommand'> {
+): Pick<Field, 'formula' | 'createFormulaCommand' | 'checkFormula'> {
   const id = shape.value?.id
   if (id === undefined || field === undefined)
-    return { formula: undefined, createFormulaCommand: undefined }
+    return {
+      formula: undefined,
+      createFormulaCommand: undefined,
+      checkFormula: undefined,
+    }
   return {
     formula: isShown ? shape.value?.formulas[field] : undefined,
     createFormulaCommand: text => ({
       type: 'setFormula',
       payload: { id, field, text },
     }),
+    checkFormula: text => checkFormula(props.doc, id, field, text),
   }
 }
 
 function evaluateField(field: Field, text: string) {
+  if (isFormula(text) && field.checkFormula !== undefined)
+    return field.checkFormula(text)
   return evaluateExpression(text, {
-    values: values.value,
+    ...context.value,
     current: field.value,
     percentOf: field.percentOf,
   })
@@ -198,7 +210,7 @@ function changeFormula(field: Field, text: string, value: number) {
             :axis="field.guide?.axis"
             :disabled="!canEdit"
             :evaluate="text => evaluateField(field, text)"
-            :names="names"
+            :words="words"
             @preview="value => emit('preview', field.createCommand(value))"
             @change="value => emit('change', field.createCommand(value))"
             @change-formula="(text, value) => changeFormula(field, text, value)"

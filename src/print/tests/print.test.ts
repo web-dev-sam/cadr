@@ -72,7 +72,7 @@ describe('planExport', () => {
     ]
     const doc = commands.reduce(applyCommand, createTestDocument())
     const objects = planExport(doc)
-    expect(objects.map(object => object.name)).toEqual(['Large box', 'Group 1'])
+    expect(objects.map(object => object.name)).toEqual(['Large_box', 'Group_1'])
     expect(objects[1]?.parts).toHaveLength(1)
     expect(objects[0]?.parts[0]).toMatchObject({
       rotation: [0, 0, 0],
@@ -89,7 +89,7 @@ describe('planExport', () => {
       { type: 'setRole', payload: { ids: ['peg'], role: 'intersect' } },
     ]
     const doc = commands.reduce(applyCommand, createTestDocument())
-    const base = planExport(doc).find(object => object.name === 'Group 1')
+    const base = planExport(doc).find(object => object.name === 'Group_1')
     expect(base?.parts).toHaveLength(1)
   })
 })

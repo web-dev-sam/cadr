@@ -1,5 +1,5 @@
-import { formulaFields } from './formulas/shapeFormulas'
-import { checkName } from './formulas/variables'
+import { formulaFields } from './formulas/layerFields'
+import { checkName, normalizeLayerNames } from './formulas/names'
 import { measureExtents } from './shapes/extents'
 import { isPrimitive, shapeKinds } from './shapes/kinds'
 import type { Doc, Id, Layer, ShapeLayer, Variable, Vec3 } from './types'
@@ -138,5 +138,7 @@ export const readDocument = (text: string): Doc | undefined => {
     layers[id] = layer
   }
   const doc = { nodes: layers, root, variables }
-  return isWholeTree(doc) ? doc : undefined
+  if (!isWholeTree(doc)) return undefined
+  normalizeLayerNames(Object.values(layers))
+  return doc
 }

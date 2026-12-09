@@ -2,6 +2,7 @@
 import { computed, shallowRef } from 'vue'
 
 import type { DropPlace } from '../document/commands'
+import { checkLayerName } from '../document/formulas/names'
 import { listWithin } from '../document/tree'
 import type { Doc, Id, Layer } from '../document/types'
 import LayerMenu from './LayerMenu.vue'
@@ -140,6 +141,7 @@ function chooseAction(action: LayerAction) {
         :is-dimmed="row.isDimmed"
         :is-renaming="renaming === row.layer.id"
         :can-edit="canEdit"
+        :check-name="name => checkLayerName(doc, name, row.layer.id)"
         :drop-place="drop?.id === row.layer.id ? drop.place : undefined"
         :draggable="canEdit && renaming !== row.layer.id"
         @select="isAdding => emit('select', row.layer.id, isAdding)"

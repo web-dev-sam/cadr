@@ -25,9 +25,9 @@ const createShape = (
 }
 
 const shapes = [
-  createShape('large-box', 'Large box', 'box', [80, 60, 30], [0, 0, 0]),
-  createShape('tall-box', 'Tall box', 'box', [30, 30, 70], [90, 20, 0]),
-  createShape('small-box', 'Small box', 'box', [40, 25, 12], [-75, -35, 0]),
+  createShape('large-box', 'Large_box', 'box', [80, 60, 30], [0, 0, 0]),
+  createShape('tall-box', 'Tall_box', 'box', [30, 30, 70], [90, 20, 0]),
+  createShape('small-box', 'Small_box', 'box', [40, 25, 12], [-75, -35, 0]),
   createShape('peg', 'Peg', 'cylinder', [2, 2, 2], [-75, -35, 12]),
 ]
 

@@ -13,14 +13,12 @@ import {
   isFormula,
 } from '../../document/formulas/expression'
 import type { Outcome } from '../../document/formulas/expression'
-import { readValues } from '../../document/formulas/shapeFormulas'
-import {
-  checkName,
-  checkVariable,
-  nameVariable,
-} from '../../document/formulas/variables'
+import { checkName, nameVariable } from '../../document/formulas/names'
+import { createContext } from '../../document/formulas/solve'
+import { checkVariable } from '../../document/formulas/variables'
 import type { Doc, Variable } from '../../document/types'
 import NumberField from './NumberField.vue'
+import { listWords } from './useSuggestions'
 
 const props = defineProps<{
   doc: Doc
@@ -38,7 +36,7 @@ const nameInputsRef = useTemplateRef<HTMLInputElement[]>('nameInputs')
 /** Why the name typed into row `index` was refused; it stays until fixed or Esc. */
 const nameProblem = shallowRef<{ index: number; reason: string }>()
 
-const names = computed(() => props.doc.variables.map(({ name }) => name))
+const words = computed(() => listWords(props.doc))
 
 async function addVariable() {
   const name = nameVariable(props.doc.variables)
@@ -71,7 +69,7 @@ function revertName(name: string, event: Event) {
 function evaluateVariable({ name, value }: Variable, text: string): Outcome {
   if (isFormula(text)) return checkVariable(props.doc, name, text)
   const once = evaluateExpression(text, {
-    values: readValues(props.doc),
+    ...createContext(props.doc),
     current: value,
   })
   return once.ok ? checkVariable(props.doc, name, String(once.value)) : once
@@ -112,7 +110,8 @@ function createSetCommand(name: string, formula: string): Command {
         class="text-xs text-muted-foreground"
       >
         A variable is a number every field can use as $name. Change it once and
-        each shape using it follows.
+        each shape using it follows. A field can also use another layer's
+        numbers, as Name.width or Name.top.
       </p>
       <div
         v-for="(variable, index) in doc.variables"
@@ -155,7 +154,10 @@ function createSetCommand(name: string, formula: string): Command {
             :axis="undefined"
             :disabled="!canEdit"
             :evaluate="text => evaluateVariable(variable, text)"
-            :names="names.filter(name => name !== variable.name)"
+            :words="{
+              ...words,
+              variables: words.variables.filter(name => name !== variable.name),
+            }"
             @preview="
               value =>
                 emit('preview', createSetCommand(variable.name, String(value)))

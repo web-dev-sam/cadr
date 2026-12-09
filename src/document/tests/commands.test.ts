@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { applyCommand, copyLayers, renewIds } from '../commands'
 import type { Command } from '../commands'
-import { nameCopy } from '../properties'
+import { nameCopy } from '../formulas/names'
 import { readDocument } from '../storage'
 import { measureBounds } from '../tree'
 import type { Layer, ShapeLayer } from '../types'
@@ -24,7 +24,7 @@ describe('group and ungroup', () => {
     const doc = runAll(groupSmallParts)
     expect(doc.root).toEqual(['large-box', 'tall-box', 'base'])
     expect(doc.nodes.base).toMatchObject({
-      name: 'Group 1',
+      name: 'Group_1',
       children: ['small-box', 'peg'],
     })
   })
@@ -74,7 +74,7 @@ describe('copy and paste', () => {
     return () => `copy-${(count += 1)}`
   }
 
-  it('pastes a group at the end of its group with fresh ids, only its own name numbered', () => {
+  it('pastes a group at the end of its group with fresh ids, its own name numbered and every name its own', () => {
     const grouped = runAll(groupSmallParts)
     const clip = renewIds(copyLayers(grouped, ['base']), createIdCounter())
     const doc = applyCommand(grouped, {
@@ -83,11 +83,11 @@ describe('copy and paste', () => {
     })
     expect(doc.root).toEqual(['large-box', 'tall-box', 'base', 'copy-1'])
     expect(doc.nodes['copy-1']).toMatchObject({
-      name: 'Group 2',
+      name: 'Group_2',
       children: ['copy-2', 'copy-3'],
     })
     expect(doc.nodes['copy-3']).toMatchObject({
-      name: 'Peg',
+      name: 'Peg_1',
       anchor: [-75, -35, 12],
     })
     expect(doc.nodes.base).toEqual(grouped.nodes.base)
@@ -107,7 +107,7 @@ describe('copy and paste', () => {
     expect(doc.nodes.base).toMatchObject({
       children: ['small-box', 'peg', 'copy-1'],
     })
-    expect(doc.nodes['copy-1']).toMatchObject({ name: 'Tall box 1' })
+    expect(doc.nodes['copy-1']).toMatchObject({ name: 'Tall_box_1' })
   })
 
   it('numbers a copy on from its own name, skipping names in use', () => {
@@ -121,9 +121,10 @@ describe('copy and paste', () => {
         payload: { id: 'two', primitive: 'box', anchor: [0, 0, 0] },
       },
     )
-    expect(nameCopy(doc, 'Peg')).toBe('Peg 1')
-    expect(nameCopy(doc, 'Box 1')).toBe('Box 3')
-    expect(nameCopy(doc, 'Box 7')).toBe('Box 8')
+    const taken = new Set(Object.values(doc.nodes).map(({ name }) => name))
+    expect(nameCopy(taken, 'Peg')).toBe('Peg_1')
+    expect(nameCopy(taken, 'Box_1')).toBe('Box_3')
+    expect(nameCopy(taken, 'Box_7')).toBe('Box_8')
   })
 
   it('copies each layer once when a group and its child are both selected', () => {
