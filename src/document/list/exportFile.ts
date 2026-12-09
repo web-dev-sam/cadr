@@ -7,7 +7,7 @@ const format = 'cadr documents'
 const version = 1
 
 export const writeExportFile = (documents: readonly NamedDocument[]) =>
-  JSON.stringify({ format, version, documents }, null, 2)
+  JSON.stringify({ format, version, documents })
 
 const readNamedDocument = (value: unknown): NamedDocument | undefined => {
   if (!isRecord(value) || typeof value.name !== 'string') return undefined
