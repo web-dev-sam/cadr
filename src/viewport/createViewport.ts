@@ -208,12 +208,13 @@ export const createViewport = (
       stage.fitShadow(bounds.getBoundingSphere(new Sphere()))
   }
 
-  // The first time shapes appear the camera frames them; later changes leave it where it is.
+  // The first time shapes appear the camera frames them, zoomed fully out; later changes leave it be.
   const showChange = () => {
     fitShadow()
     if (!hasFramed && !measureShown([models.root]).isEmpty()) {
       hasFramed = true
       navigation.focus([models.root])
+      navigation.zoomBy(Number.POSITIVE_INFINITY)
     }
     if (awaitedFocus !== undefined) focusLayer(awaitedFocus)
     axisGuide.show(findSelected(), guide)
