@@ -19,9 +19,12 @@ import {
   renameDocument,
 } from '../../document/list/documentList'
 import type { DocumentList } from '../../document/list/documentList'
+import { writeExportFile } from '../../document/list/exportFile'
+import type { NamedDocument } from '../../document/list/exportFile'
 import { createStartDocument } from '../../document/startDocument'
 import { readDocument } from '../../document/storage'
 import type { Doc, Id } from '../../document/types'
+import { saveFile } from '../saveFile'
 
 const listKey = 'cadr.documents'
 const firstKey = 'cadr.document'
@@ -94,6 +97,30 @@ export const useDocuments = () => {
     addAndOpen('Untitled', createStartDocument())
   }
 
+  function exportAll() {
+    const { openId, documents } = list.value
+    const named = documents.map(({ id, name }) => ({
+      name,
+      doc: id === openId ? history.value.present : loadDocument(id),
+    }))
+    const text = writeExportFile(named)
+    const day = new Date().toISOString().slice(0, 10)
+    const bytes = new TextEncoder().encode(text)
+    saveFile(bytes, `cadr documents ${day}.json`, 'application/json')
+  }
+
+  // Imported documents join the list beside the ones here, never over them; the first one opens.
+  function importAll(imported: readonly NamedDocument[]) {
+    let next = list.value
+    const ids = imported.map(({ name, doc }) => {
+      const id = crypto.randomUUID()
+      saveDocument(id, doc)
+      next = addDocument(next, id, name)
+      return id
+    })
+    changeList(openDocument(next, ids[0] ?? next.openId))
+  }
+
   // A preview shows a command while a value is dragged; only the one run on release is kept.
   return {
     doc: computed(() => preview.value ?? history.value.present),
@@ -120,6 +147,8 @@ export const useDocuments = () => {
     open: (id: Id) => changeList(openDocument(list.value, id)),
     create: createDocument,
     copy: () => addAndOpen(`${openName.value} copy`, history.value.present),
+    exportAll,
+    importAll,
     rename: (name: string) =>
       changeList(renameDocument(list.value, list.value.openId, name)),
     remove: (id: Id) => {

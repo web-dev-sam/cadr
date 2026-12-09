@@ -163,6 +163,10 @@ async function followPosition(command: Command | undefined) {
         @copy="switchDocument(documents.copy)"
         @rename="documents.rename"
         @remove="removeDocument"
+        @export="documents.exportAll"
+        @import="
+          imported => switchDocument(() => documents.importAll(imported))
+        "
       />
       <LayersPanel
         class="min-h-0 flex-1"

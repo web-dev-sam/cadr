@@ -3,13 +3,17 @@ import { computed, shallowRef, useTemplateRef, watch } from 'vue'
 import Check from '~icons/lucide/check'
 import ChevronDown from '~icons/lucide/chevron-down'
 import Copy from '~icons/lucide/copy'
+import Download from '~icons/lucide/download'
 import FilePlus from '~icons/lucide/file-plus'
 import Pencil from '~icons/lucide/pencil'
 import Trash from '~icons/lucide/trash'
+import Upload from '~icons/lucide/upload'
 
-import { useEventListener } from '@vueuse/core'
+import { useEventListener, useFileDialog } from '@vueuse/core'
 
 import type { DocumentEntry } from '../../document/list/documentList'
+import { readExportFile } from '../../document/list/exportFile'
+import type { NamedDocument } from '../../document/list/exportFile'
 import type { Id } from '../../document/types'
 
 const props = defineProps<{
@@ -23,7 +27,15 @@ const emit = defineEmits<{
   copy: []
   rename: [name: string]
   remove: [id: Id]
+  export: []
+  import: [documents: NamedDocument[]]
 }>()
+
+const { open: pickFile, onChange: onFilePicked } = useFileDialog({
+  accept: '.json,application/json',
+  multiple: false,
+  reset: true,
+})
 
 const menuRef = useTemplateRef<HTMLElement>('menu')
 const nameInputRef = useTemplateRef<HTMLInputElement>('nameInput')
@@ -52,10 +64,28 @@ useEventListener(
   { capture: true },
 )
 
-function choose(action: 'create' | 'copy') {
+onFilePicked(files => void importFile(files?.[0]))
+
+function choose(action: 'create' | 'copy' | 'export') {
   isOpen.value = false
   if (action === 'create') emit('create')
-  else emit('copy')
+  else if (action === 'copy') emit('copy')
+  else emit('export')
+}
+
+function startImporting() {
+  isOpen.value = false
+  pickFile()
+}
+
+async function importFile(file: File | undefined) {
+  if (file === undefined) return
+  const documents = readExportFile(await file.text())
+  if (documents === undefined)
+    window.alert(
+      `“${file.name}” is not a cadr export, or comes from a newer cadr.`,
+    )
+  else emit('import', documents)
 }
 
 function openEntry(id: Id) {
@@ -174,6 +204,27 @@ function removeEntry({ id, name }: DocumentEntry) {
       >
         <Pencil class="size-3.5 text-muted-foreground" />
         Rename
+      </button>
+      <div role="separator" class="my-1 h-px bg-border" />
+      <button
+        type="button"
+        role="menuitem"
+        class="flex items-center gap-1.5 rounded px-2 py-1 text-left text-foreground hover:bg-foreground/10"
+        title="Every document in one file, to import on another device"
+        @click="choose('export')"
+      >
+        <Download class="size-3.5 text-muted-foreground" />
+        Export all documents
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        class="flex items-center gap-1.5 rounded px-2 py-1 text-left text-foreground hover:bg-foreground/10"
+        title="Adds the documents of an exported file; none here are replaced"
+        @click="startImporting"
+      >
+        <Upload class="size-3.5 text-muted-foreground" />
+        Import documents…
       </button>
     </div>
   </div>

@@ -4,7 +4,7 @@ import { measureExtents } from './shapes/extents'
 import { isPrimitive, shapeKinds } from './shapes/kinds'
 import type { Doc, Id, Layer, ShapeLayer, Variable, Vec3 } from './types'
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const isVec3 = (value: unknown): value is Vec3 =>
@@ -126,6 +126,11 @@ export const readDocument = (text: string): Doc | undefined => {
   } catch {
     return undefined
   }
+  return readParsedDocument(parsed)
+}
+
+/** The document a parsed JSON value holds, or undefined when it is not a whole, valid document. */
+export const readParsedDocument = (parsed: unknown): Doc | undefined => {
   if (!isRecord(parsed)) return undefined
   const { nodes, root, variables: saved = [] } = parsed
   const variables = readVariables(saved)

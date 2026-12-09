@@ -11,6 +11,7 @@ import { defaultPrinter, readPrinter } from '../../print/printers'
 import type { Printer } from '../../print/printers'
 import { writeStl } from '../../print/stl'
 import { writeThreeMf } from '../../print/threeMf'
+import { saveFile } from '../saveFile'
 
 export type ExportFormat = 'stl' | '3mf' | 'glb'
 
@@ -70,16 +71,4 @@ export const usePrint = ({ doc, buildPrint }: PrintOptions) => {
   }
 
   return { printer, exporting, failure, canExport, exportPlate }
-}
-
-function saveFile(bytes: Uint8Array, name: string, type: string) {
-  const { buffer, byteOffset, byteLength } = bytes
-  if (!(buffer instanceof ArrayBuffer)) return
-  const part = new Uint8Array(buffer, byteOffset, byteLength)
-  const url = URL.createObjectURL(new Blob([part], { type }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 0)
 }
